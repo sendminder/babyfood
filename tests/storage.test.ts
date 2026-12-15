@@ -1,0 +1,78 @@
+import 'fake-indexeddb/auto'
+import {test,afterEach,after} from 'node:test'
+import assert from 'node:assert/strict'
+import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe} from '../src/data/store'
+import {today} from '../src/data/dates'
+import {recipes} from '../src/data/food'
+import {entry,buildDraft} from '../src/data/planner'
+import {type Meal} from '../src/data/model'
+import {exportArchive,openArchive,restoreArchive} from '../src/data/backup'
+const date=today()
+const password='secret-test-only'
+const row:Meal={id:'row1',date,time:'00:10',name:'소고기 애호박죽',foods:['쌀','소고기','애호박'],eaten:['쌀','소고기','애호박'],unsure:[],amount:'반쯤',memo:'가상메모',createdAt:1}
+const image=new Uint8Array([255,216,255,224,255,217]).buffer
+const picture={id:'photo1',image,thumb:image}
+const setup=()=>changeProfile(p=>({...p,checked:date,ready:'yes',risk:'none',age:'7~8개월',count:2,known:row.foods}))
+afterEach(async()=>{await clearData()})
+after(()=>db.close())
+test('plan completion can only be saved once, removing a meal frees the slot',async()=>{
+  await setup()
+  const p=entry(date,0,recipes[0])
+  await applyPlans([p])
+  const results=await Promise.allSettled(['m1','m2'].map(id=>saveMeal({...row,id,planId:p.id})))
+  assert.equal(results.filter(x=>x.status==='fulfilled').length,1)
+  assert.equal(await db.meals.count(),1)
+  const m=(await readDiary()).meals[0]
+  await deleteMeal(m.id)
+  await saveMeal({...row,planId:p.id})
+})
+test('a suspected reaction invalidates upcoming meals even after record deletion',async()=>{
+  await setup()
+  await saveMeal(row)
+  await observe({id:'o',mealId:row.id,status:'이상 반응 의심',suspects:['소고기'],symptoms:['두드러기'],date,time:'00:15',memo:''})
+  await deleteMeal(row.id)
+  assert.equal(await db.observations.count(),0)
+  const d=await readDiary()
+  assert.deepEqual(d.profile.held,['소고기'])
+  assert.ok(buildDraft(d,date).plans.every(plan=>!plan.foods.includes('소고기')))
+  await assert.rejects(applyPlans([entry(date,0,recipes[0])]))
+})
+test('a late unknown reaction halts automatic menu suggestions',async()=>{
+  await setup()
+  await saveMeal(row)
+  await observe({id:'o',mealId:row.id,status:'이상 반응 의심',suspects:[],symptoms:[],date,time:'01:00',memo:''})
+  const d=await readDiary()
+  assert.ok(d.profile.uncertainReaction)
+  assert.deepEqual(buildDraft(d,date).plans,[])
+})
+test('an invalid item rolls back the whole plan batch',async()=>{
+  await setup()
+  await assert.rejects(applyPlans([entry(date,0,recipes[0]),entry(date,1,recipes[1])]))
+  assert.equal(await db.plans.count(),0)
+})
+test('password-encrypted backup round trip includes photos, settings, plans and observations',async()=>{
+  await setup()
+  await saveMeal({...row,photoId:picture.id},picture)
+  await applyPlans([entry(date,1,recipes[0])])
+  await observe({id:'o',mealId:row.id,status:'지금까지 특이사항 못 봄',suspects:[],symptoms:[],date,time:'00:45',memo:'test'})
+  const before=await readDiary()
+  const file=await exportArchive(password)
+  assert.ok(!(await file.text()).includes('가상메모'))
+  await clearData()
+  await restoreArchive(await openArchive(file,password))
+  assert.deepEqual(await readDiary(),before)
+  assert.deepEqual((await db.pictures.get(picture.id))?.image,image)
+  await deleteMeal(row.id)
+  assert.equal(await db.pictures.count(),0)
+})
+test('wrong password, truncated, appended and tampered backups leave earlier data untouched',async()=>{
+  await saveMeal(row)
+  const file=await exportArchive(password)
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  bytes[bytes.length-1]^=8
+  await assert.rejects(openArchive(file,'another-pass'))
+  for(const bad of [new Blob([bytes]),file.slice(0,file.size-5),new Blob([file,'bad'])]) {
+    await assert.rejects(openArchive(bad,password))
+  }
+  assert.equal((await readDiary()).meals[0].memo,row.memo)
+})

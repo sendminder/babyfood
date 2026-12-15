@@ -1,0 +1,12 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+coverage/
+.DS_Store
+.env*
+*.log
+*.local
+*.tsbuildinfo
+*.hanip
+*.backup.json

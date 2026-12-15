@@ -1,0 +1,16 @@
+{
+  "id":"./",
+  "name":"한입달력 · 이유식 다이어리",
+  "short_name":"한입달력",
+  "lang":"ko",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "background_color":"#fffdf8",
+  "theme_color":"#fffdf8",
+  "icons":[
+    {"src":"./app-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"./app-512.png","type":"image/png","sizes":"512x512"},
+    {"src":"./app-mask.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}
