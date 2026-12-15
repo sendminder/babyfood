@@ -30,6 +30,7 @@
 }
 *,*::before,*::after {box-sizing:border-box}
 [hidden]{display:none!important}
+.sr-only{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 body,h1,h2,h3,p,ul,ol,fieldset{margin:0;padding:0}
 body{min-height:100vh;min-height:100dvh}
 body.has-sheet{overflow:hidden}
@@ -84,7 +85,7 @@ small{font-size:.85rem}
 .split-buttons>button{padding:9px 8px}
 .icon-button{width:44px;min-height:44px;border-radius:50%;flex:none}
 .icon-button svg{width:21px;height:21px}
-.text-link{color:var(--green);font-size:.93rem;font-weight:650;gap:4px;justify-content:flex-start;border-radius:9px}
+.text-link{color:var(--green);font-size:.93rem;font-weight:650;gap:4px;justify-content:flex-start;border-radius:9px;min-width:44px}
 .text-link.muted{color:var(--soft)}
 .text-link.destructive,.warn-text,.destructive{color:var(--red)}
 .green{color:var(--green)}
@@ -145,7 +146,7 @@ img.user-photo{object-fit:cover}
   height:calc(var(--nav) + var(--safe));background:#fffefa;
   border-top:1px solid #e9e7de;box-shadow:0 -6px 24px #35270005;
 }
-.app-nav button{flex:1;flex-direction:column;gap:4px;font-size:.8rem;line-height:1.25;font-weight:600;color:#77796f;border-radius:16px}
+.app-nav button{flex:1;flex-direction:column;gap:4px;font-size:.8rem;line-height:1.25;font-weight:600;color:var(--soft);border-radius:16px}
 .app-nav button svg{width:23px;height:23px}
 .app-nav button[aria-current=page]{font-weight:800;color:var(--green)}
 .app-nav button[aria-current=page] svg{fill:#e1efdc}

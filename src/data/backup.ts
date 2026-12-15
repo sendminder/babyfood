@@ -26,7 +26,7 @@ function verify(d:Catalogue) {
   if(!unique(d.plans.map(p=>p.id))||!unique(d.observations.map(o=>o.id))||mealIds.size!==d.meals.length ||
      !unique(d.meals.flatMap(m=>m.planId?[m.planId]:[])) || d.observations.some(o=>!mealIds.has(o.mealId)) ||
      !unique(photoIds)||!unique(d.images)||photoIds.length!==d.images.length ||
-     photoIds.some(id=>!d.images.includes(id)) || d.plans.some(p=>!p.recipeId || !recipeById(p.recipeId))) {
+     photoIds.some(id=>!d.images.includes(id)) || d.plans.some(p=>!p.manual && !recipeById(p.recipeId))) {
     throw new Error('백업에 빠지거나 중복된 항목이 있어요.')
   }
 }

@@ -15,14 +15,15 @@ function initial(input:LogInput, saved?:LogDraft):LogDraft {
   const origin=meal??recipe??plan??repeat
   const precise=meal?.grams!==undefined
   const foodState:Record<string,Taste>={}
-  if (meal) {
+  if (meal && meal.amount!=='안 먹음') {
     for (const f of meal.foods) foodState[f]=meal.eaten.includes(f)?choices[0]:meal.unsure.includes(f)?choices[2]:choices[1]
   }
   return {
     date:meal?.date??input.date??plan?.date??today(),time:meal?.time??nowTime(),
     name:origin?.name??'', recipeId:recipe?.id??meal?.recipeId??plan?.recipeId??repeat?.recipeId,
     mealId:meal?.id,planId:meal?.planId??plan?.id, foods:origin?.foods??[],tasted:foodState,
-    memo:meal?.memo??'',amount:meal?.amount==='직접 입력'?undefined:meal?.amount,
+    memo:meal?.memo??'',amount:meal?.amount==='직접 입력'?undefined:meal?.amount??input.amount,
+    copiedFoods:origin?.foods,
     exact:precise,offered:meal?.offered?.toString()??'',left:meal?.left?.toString()??'',
     direct:meal?.offered===undefined?meal?.grams?.toString()??'':'',
   }
@@ -70,7 +71,10 @@ export function RecordEditor({input}:{input:LogInput}) {
   const exact=draft.exact?exactAmount(draft.offered,draft.left,draft.direct):undefined
   const none=draft.exact?exact?.grams===0:draft.amount==='안 먹음'
   const recent=unique(data.meals.map(m=>m.name)).slice(0,4).map(name=>data.meals.find(m=>m.name===name)!)
-  const newlyAdded=draft.foods.filter(f=>!profile.known.includes(f) && (draft.recipeId || draft.planId || input.repeat) && !previous?.foods.includes(f))
+  const copied=draft.copiedFoods??(draft.planId||draft.recipeId?draft.foods:[])
+  const newlyAdded=draft.foods.filter(f=>copied.includes(f) &&
+    (!profile.known.includes(f) || previous?.unsure.includes(f) || previous?.amount==='안 먹음' ||
+      (previous && !previous.eaten.includes(f)) || plan?.manual))
   const needsCheck=none?[]:newlyAdded.filter(f=>!draft.tasted[f])
 
   useEffect(()=>{alive.current=true; return ()=>{alive.current=false}},[])
@@ -92,7 +96,7 @@ export function RecordEditor({input}:{input:LogInput}) {
     void write(next)
   }
   function selectMenu(item:{name:string,foods:string[],recipeId?:string}) {
-    patch({name:item.name,foods:[...item.foods],recipeId:item.recipeId,tasted:{}})
+    patch({name:item.name,foods:[...item.foods],recipeId:item.recipeId,tasted:{},copiedFoods:item.foods})
   }
   function updateFoods(selected:string[]) {
     const match=recipe?.foods.join('|')===selected.join('|')
@@ -121,6 +125,7 @@ export function RecordEditor({input}:{input:LogInput}) {
   async function save() {
     if (busy||processing) return
     if (!name) {setProblem('메뉴 이름을 쓰거나 먹은 재료를 골라 주세요.');return}
+    if (custom.trim()) {setExpanded(true);setProblem('입력한 재료를 추가하거나 지워 주세요.');return}
     if (name.length>100) {setProblem('메뉴 이름을 100자 이내로 적어 주세요.');return}
     if(!draft.date||draft.date>current||!draft.time) {setProblem('식사한 날짜와 시각을 확인해 주세요.');return}
     if (draft.exact && !exact) {setProblem('먹은 양을 g으로 적거나 덜어 준 양과 남은 양을 확인해 주세요.');return}

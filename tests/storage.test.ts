@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto'
 import {test,afterEach,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe} from '../src/data/store'
+import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe,saveManualPlan} from '../src/data/store'
 import {today} from '../src/data/dates'
 import {recipes} from '../src/data/food'
-import {entry,buildDraft} from '../src/data/planner'
+import {entry,buildDraft,manualEntry,openSlots} from '../src/data/planner'
 import {type Meal} from '../src/data/model'
 import {exportArchive,openArchive,restoreArchive} from '../src/data/backup'
 const date=today()
@@ -49,6 +49,35 @@ test('an invalid item rolls back the whole plan batch',async()=>{
   await setup()
   await assert.rejects(applyPlans([entry(date,0,recipes[0]),entry(date,1,recipes[1])]))
   assert.equal(await db.plans.count(),0)
+})
+test('handwritten menus work without a profile, survive generation and cannot be overwritten',async()=>{
+  const manual=manualEntry(date,0,'직접 만든 감자죽',['쌀','감자'])
+  await saveManualPlan(manual)
+  await setup()
+  const draft=buildDraft(await readDiary(),date)
+  assert.equal(draft.skipped,1)
+  await applyPlans(draft.plans)
+  assert.deepEqual(await db.plans.get(manual.id),manual)
+  await assert.rejects(applyPlans([entry(date,0,recipes[0])],true))
+  await assert.rejects(saveManualPlan(manual))
+  await assert.rejects(saveManualPlan(manualEntry(date,1,'다른 메뉴',[]),manual))
+  assert.deepEqual(await db.plans.get(manual.id),manual)
+  const archive=await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(archive,password))
+  assert.deepEqual(await db.plans.get(manual.id),manual)
+})
+test('manual menus keep completed meals, held and composite ingredients out of new slots',async()=>{
+  await saveMeal(row)
+  await changeProfile(p=>({...p,blocked:['대두'],held:['달걀']}))
+  assert.deepEqual(openSlots(await readDiary(),date),[1,2])
+  await assert.rejects(saveManualPlan(manualEntry(date,1,'두부죽',['두부'])),/대두/)
+  await assert.rejects(saveManualPlan(manualEntry(date,1,'달걀죽',['계란'])),/달걀/)
+  await assert.rejects(saveManualPlan(manualEntry(date,1,'꿀',['벌꿀'])),/꿀/)
+  const allowed=manualEntry(date,1,'사과죽',['사과'])
+  await saveManualPlan(allowed)
+  await saveMeal({...row,id:'other',planId:allowed.id})
+  await assert.rejects(saveManualPlan({...allowed,name:'변경'},allowed))
 })
 test('password-encrypted backup round trip includes photos, settings, plans and observations',async()=>{
   await setup()

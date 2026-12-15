@@ -1,6 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
-import { dateText, localDay, monthGrid, shiftMonth, weekNames } from '../data/dates'
+import { localDay, monthGrid, shiftMonth, weekNames } from '../data/dates'
 import { completed, firstMeals } from '../data/planner'
 import { DishArt, FoodArt, PictureView } from '../components/Common'
 import { recipeById } from '../data/food'
@@ -31,11 +31,12 @@ export function Calendar() {
           const n=localDay(date).getDate()
           const out=date.slice(0,7)!==day.slice(0,7)
           if (out) return <span className="outside" key={date}>{n}</span>
-          return <button type="button" key={date} aria-label={dateText(date)+' 기록 '+meals.length+'개'+(fresh?' 첫 기록':'')+(plan?' 예정':'')}
+          return <button type="button" key={date}
             aria-pressed={date===day} aria-current={date===current?'date':undefined} onClick={()=>setDay(date)}>
-            <span>{n}</span>
+            <span><span className="sr-only">{localDay(date).getMonth()+1}월 </span>{n}<span className="sr-only">
+              일 {weekNames[localDay(date).getDay()]}요일 기록 {meals.length}개{fresh?' 첫 기록':''}{plan?' 예정':''}</span></span>
             {picture?<PictureView thumb id={picture.photoId}/>:meals.length?<FoodArt food={meals[0].eaten.at(-1)??meals[0].foods.at(-1)}/>:
-              plan?<DishArt recipe={recipeById(plan.recipeId)}/>:null}
+              plan?<DishArt recipe={recipeById(plan.recipeId)} food={plan.foods.at(-1)}/>:null}
             {fresh&&<Sprout size={15}/>}
           </button>
         })}

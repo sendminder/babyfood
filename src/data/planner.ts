@@ -50,6 +50,11 @@ export function dishProblem(r:Recipe,p:Profile,first?:string) {
   return ''
 }
 export function checkPlan(plan:Plan,d:Diary) {
+  if(plan.manual) {
+    const excluded=conflicts(plan.foods,heldFoods(d.profile))
+    if (excluded.length) return excluded.join(' · ')+' 제외 또는 상담 보류'
+    return d.profile.uncertainReaction ? '원인이 불확실한 반응이 있어요. 의료진과 상의해 주세요.' : ''
+  }
   const r=recipeById(plan.recipeId)
   if(!r || r.foods.join('|')!==plan.foods.join('|') || plan.name !== r.name) return '식단 구성을 다시 확인해 주세요.'
   const reason=dishProblem(r,d.profile,plan.first)
@@ -70,7 +75,22 @@ export function entry(day:string,slot:number,r:Recipe,first?:string):Plan {
 }
 export function completed(plan:Plan, meals:Meal[]) { return meals.some(m=>m.planId===plan.id) }
 export function dayPlans(plans:Plan[],day:string) {return plans.filter(p=>p.date===day).sort((a,b)=>a.slot-b.slot)}
+export function openSlots(d:Diary,day:string,editingId?:string) {
+  const plans=dayPlans(d.plans,day)
+  const extra=d.meals.filter(m=>m.date===day&&!plans.some(p=>m.planId===p.id)).length
+  const free=[0,1,2].filter(slot=>!plans.some(p=>p.slot===slot)).slice(extra)
+  if(editingId) {
+    const edited=plans.find(p=>p.id===editingId && p.manual && !completed(p,d.meals))
+    if (edited) free.push(edited.slot)
+  }
+  return free.sort((a,b)=>a-b)
+}
+export function manualEntry(day:string,slot:number,name:string,foods:string[]):Plan {
+  return {id:planKey(day,slot),date:day,slot,manual:true,name:name.trim(),foods:unique(foods.map(canonical)),
+    locked:true,reason:'직접 정한 메뉴예요. 원재료와 섭취 가능 여부를 확인해 주세요.'}
+}
 export function otherChoices(plan:Plan,d:Diary) {
+  if(plan.manual) return []
   if (checkPlan(plan,d) && eligibility(d.profile)) return []
   const first = plan.first && eligibleNew(d,plan.id,plan.date).includes(plan.first as typeof ingredientNames[number]) ? plan.first : undefined
   return recipes.filter(r=>r.id!==plan.recipeId && !dishProblem(r,d.profile,first)).map(r=>

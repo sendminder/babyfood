@@ -4,12 +4,12 @@ import { useApp } from '../appContext'
 import { addDays, dateText } from '../data/dates'
 import { slots, type Plan } from '../data/model'
 import { conflicts, ingredientNames, recipeById, recipes } from '../data/food'
-import { buildDraft, checkPlan, completed, dayPlans, eligibleNew, eligibility, heldFoods, otherChoices, pendingFoods } from '../data/planner'
+import { buildDraft, checkPlan, completed, dayPlans, eligibleNew, eligibility, heldFoods, openSlots, otherChoices, pendingFoods } from '../data/planner'
 import { applyPlans, db, errorText } from '../data/store'
 import { DishArt, FoodArt, FoodPicker, MealCard, PlanLine, Problem, SheetFrame } from '../components/Common'
 
 export function Planner() {
-  const {current,data,profile,open,start,setStart,go}=useApp()
+  const {current,data,profile,open,start,setStart}=useApp()
   const ages=eligibility(profile)
   const days=Array.from({length:3},(_,i)=>addDays(start,i))
   const hasPlans=days.some(d=>data.plans.some(p=>p.date===d))
@@ -24,7 +24,7 @@ export function Planner() {
       <div className="intro-art">
         <FoodArt food="단호박"/><FoodArt food="브로콜리"/><FoodArt food="당근"/>
       </div>
-      <h2>다음 세 끼부터 가볍게</h2>
+      <h2>앞으로 3일, 뭘 먹일까요?</h2>
       <p>먹어본 재료와 하루 끼니 수를 고르면<br/>3일치 메뉴를 미리 살펴볼 수 있어요.</p>
       <button className="primary" onClick={begin}><CalendarDays size={20}/>3일 식단 짜기</button>
     </section>:
@@ -37,7 +37,7 @@ export function Planner() {
       <h2>{dateText(start,false)}부터</h2>
       <div className="inline">
         {start!==current && <button className="jump" onClick={()=>setStart(current)}>오늘</button>}
-        <button className="icon-button" aria-label="이전 3일" onClick={()=>setStart(addDays(start,-3))} disabled={start<=current}><ChevronLeft/></button>
+        <button className="icon-button" aria-label="이전 3일" onClick={()=>setStart(addDays(start,-3)<current?current:addDays(start,-3))} disabled={start<=current}><ChevronLeft/></button>
         <button className="icon-button" aria-label="다음 3일" onClick={()=>setStart(addDays(start,3))}><ChevronRight/></button>
       </div>
     </div>
@@ -50,7 +50,7 @@ export function Planner() {
           {meals.map(m=><MealCard key={m.id} meal={m}/>)}
           {plans.map(p=><PlanLine key={p.id} plan={p}/>)}
           {plans.length+meals.length===0&&<p className="empty-line">아직 정한 메뉴가 없어요.</p>}
-          {plans.length<profile.count && <button className="text-link green" onClick={()=>go('recipes')}><Plus size={16}/>레시피에서 고르기</button>}
+          {openSlots(data,d).length>0 && <button className="text-link green" onClick={()=>open({type:'addPlan',day:d})}><Plus size={16}/>한 끼 추가</button>}
         </section>
       })}
     </div>
@@ -158,14 +158,15 @@ export function PlanDetail({plan}:{plan:Plan}) {
   }
   return <SheetFrame title={dateText(p.date,false)+' · '+slots[p.slot]}>
     <div className="stack">
-      <div className="quick-head"><DishArt recipe={r}/><div className="flex-text"><h2>{p.name}</h2><p>{p.foods.join(' · ')}</p></div></div>
+      <div className="quick-head"><DishArt recipe={r} food={p.foods.at(-1)}/><div className="flex-text"><h2>{p.name}</h2><p>{p.foods.join(' · ')}</p></div></div>
       {problem?<Problem text={problem}/>:<p className="info-block">{p.reason}</p>}
       {p.date<=current && <button className={problem?'secondary':'primary'} onClick={()=>log({plan:p})}>{problem?'이미 먹은 사실만 기록':'먹은 만큼 기록하기'}</button>}
       {r&&<button className="secondary" onClick={()=>open({type:'recipe',recipe:r})}>레시피와 분량 보기</button>}
+      {p.manual ? p.date>=current&&<button className="secondary" onClick={()=>open({type:'addPlan',day:p.date,editing:p})}>메뉴 수정</button> :
       <div className="split-buttons">
         <button className="secondary" onClick={()=>update('lock')}>{p.locked?<LockOpen size={17}/>:<Lock size={17}/>}{p.locked?'고정 풀기':'메뉴 고정'}</button>
         <button className="secondary" disabled={p.locked||p.date<current} onClick={()=>setChoosing(!choosing)}><RefreshCw size={17}/>끼니 변경</button>
-      </div>
+      </div>}
       {choosing&&<div>
         <h3>바꿀 메뉴 선택</h3>
         {choices.length===0?<p>조건에 맞는 다른 메뉴가 없어요.</p>:

@@ -8,6 +8,7 @@ import { type Diary, type Pending } from './data/model'
 import { Today } from './pages/Today'
 import { Calendar } from './pages/Calendar'
 import { Planner, PlanDetail, PlanMaker } from './pages/Planner'
+import { MenuEditor } from './components/MenuEditor'
 import { Recipes, RecipeDetail, Schedule } from './pages/Recipes'
 import { HelpButton } from './components/Common'
 import { DraftChoice, MealDetail, RecordEditor } from './components/Record'
@@ -39,6 +40,7 @@ function Panel({sheet:s}:{sheet:Sheet}){
     case 'recipe':return <RecipeDetail recipe={s.recipe}/>
     case 'schedule':return <Schedule recipe={s.recipe} day={s.day} slot={s.slot}/>
     case 'createPlan':return <PlanMaker/>
+    case 'addPlan':return <MenuEditor day={s.day} editing={s.editing}/>
     case 'plan':return <PlanDetail plan={s.plan}/>
   }
 }

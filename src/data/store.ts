@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { initialProfile, mealSchema, observationSchema, orderedMeals, planSchema, profileSchema, unique,
   type Diary, type Meal, type Observation, type Pending, type Picture, type Plan, type Profile } from './model'
-import { checkPlan, completed } from './planner'
+import { checkPlan, completed, openSlots } from './planner'
 import { today } from './dates'
 
 class DiaryDB extends Dexie {
@@ -82,12 +82,31 @@ export async function observe(row:Observation) {
     await db.observations.put(o)
   })
 }
+export function saveManualPlan(input:Plan,editing?:Plan) {
+  const plan=planSchema.parse(input)
+  return db.transaction('rw',db.profiles,db.plans,db.meals,db.observations,async()=>{
+    const d=await readDiary()
+    if (!plan.manual || plan.date<today()) throw new Error('날짜와 메뉴를 확인해 주세요.')
+    if(editing) {
+      const old=d.plans.find(p=>p.id===editing.id)
+      if(!old?.manual || completed(old,d.meals) || old.name!==editing.name || old.foods.join('|')!==editing.foods.join('|')) {
+        throw new Error('끼니가 변경됐어요. 식단을 다시 확인해 주세요.')
+      }
+    }
+    if (!openSlots(d,plan.date,editing?.id).includes(plan.slot)) throw new Error('이미 정한 끼니예요. 빈자리를 골라 주세요.')
+    const reason=checkPlan(plan,d)
+    if(reason) throw new Error(reason)
+    if(editing && editing.id!==plan.id) await db.plans.delete(editing.id)
+    await db.plans.put(plan)
+  })
+}
 export function applyPlans(rows:Plan[], replaceLocked=false) {
   return db.transaction('rw',db.profiles,db.plans,db.meals,db.observations,async()=>{
     const d=await readDiary()
     for(const input of rows) {
       const plan=planSchema.parse(input)
       const old=d.plans.find(p=>p.id===plan.id)
+      if (plan.manual || old?.manual) throw new Error('직접 정한 메뉴는 자동으로 교체하지 않아요.')
       if (plan.date<today() || plan.slot>=d.profile.count) throw new Error('날짜와 끼니 수를 다시 확인해 주세요.')
       if (old && (completed(old,d.meals) || (old.locked && !replaceLocked))) throw new Error('기록했거나 고정한 끼니는 바꿀 수 없어요.')
       const reason=checkPlan(plan,d)

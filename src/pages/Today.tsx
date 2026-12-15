@@ -3,7 +3,7 @@ import { CalendarDays, ChevronRight, ChevronLeft, Check, Plus, BookOpen, Sprout,
 import { useApp } from '../appContext'
 import { addDays, dateText, localDay, nowTime, weekNames, weekOf } from '../data/dates'
 import { type Amount, type Meal, type Plan, amounts, newId } from '../data/model'
-import { checkPlan, completed, dayPlans, firstMeals, pendingFoods, heldFoods } from '../data/planner'
+import { checkPlan, completed, dayPlans, firstMeals, pendingFoods, heldFoods, openSlots } from '../data/planner'
 import { deleteMeal, errorText, saveMeal } from '../data/store'
 import { conflicts, recipeById, recipes } from '../data/food'
 import { DishArt, FoodArt, HelpButton, MealCard, PlanLine, Problem, RecipeTile } from '../components/Common'
@@ -23,8 +23,9 @@ function Week() {
   const {current,day,setDay,go,data}=useApp()
   return <section className="week" aria-label="날짜 선택">
     <div className="between date-head">
-      <button className="date-title" onClick={()=>go('calendar')} aria-label={dateText(day)+' 달력 열기'}>
-        <h1>{dateText(day,false)}</h1><span>{weekNames[localDay(day).getDay()]}요일</span><CalendarDays size={19}/>
+      <button className="date-title" onClick={()=>go('calendar')}>
+        <h1>{dateText(day,false)}</h1>{' '}<span>{weekNames[localDay(day).getDay()]}요일</span><CalendarDays size={19}/>
+        <span className="sr-only"> 달력 열기</span>
       </button>
       <div className="inline">{day!==current&&<button className="jump" onClick={()=>setDay(current)}>오늘</button>}
         <button className="icon-button" aria-label="이전 주" onClick={()=>setDay(addDays(day,-7))}><ChevronLeft/></button>
@@ -35,8 +36,9 @@ function Week() {
       const recorded=data.meals.some(m=>m.date===date)
       const scheduled=data.plans.some(p=>p.date===date&&!completed(p,data.meals))
       return <button type="button" key={date} aria-pressed={date===day} aria-current={date===current?'date':undefined}
-        aria-label={dateText(date)+(recorded?' 기록 있음':scheduled?' 식단 있음':'')} onClick={()=>setDay(date)}>
-        <span>{weekNames[i]}</span><b>{localDay(date).getDate()}</b>
+        onClick={()=>setDay(date)}>
+        <span>{weekNames[i]}<span className="sr-only">요일 {localDay(date).getMonth()+1}월 </span></span><b>{localDay(date).getDate()}</b>
+        <span className="sr-only">일{recorded?' 기록 있음':''}{scheduled?' 식단 있음':''}</span>
         <i className={recorded?'marked':scheduled?'outlined':date===current?'now':''}/>
       </button>
     })}</div>
@@ -75,7 +77,7 @@ function QuickLog({plan}:{plan:Plan}) {
       <><AmountButtons value={amount} onChange={setAmount}/>
         <button className="primary full" disabled={!amount||busy} onClick={record}><Check size={20}/>{busy?'기록하는 중':'기록하기'}</button></>}
     <Problem text={problem}/>
-    <div className="between wrap"><button className="text-link" onClick={()=>log({plan})}>사진·재료·정확한 양</button><HelpButton/></div>
+    <div className="between wrap"><button className="text-link" onClick={()=>log({plan,amount})}>사진·재료·정확한 양</button><HelpButton/></div>
   </section>
 }
 
@@ -98,7 +100,7 @@ export function DayJournal({calendar=false}:{calendar?:boolean}) {
   const {day,data,current,log,go,setStart,open,pending}=useApp()
   const meals=data.meals.filter(m=>m.date===day)
   const plans=dayPlans(data.plans,day).filter(p=>!completed(p,data.meals))
-  const active=day===current && !calendar && !pending && plans.find(p=>!checkPlan(p,data))
+  const active=day===current && !calendar && !pending && plans[0] && !plans[0].manual && !checkPlan(plans[0],data) ? plans[0] : undefined
   const rest=plans.filter(p=>p!==active)
   const future=day>current
   return <>
@@ -109,8 +111,9 @@ export function DayJournal({calendar=false}:{calendar?:boolean}) {
       !calendar && !meals.length&&!plans.length && <Welcome hasMeals={false}/>}
     {(calendar||meals.length>0||rest.length>0||active||pending)&& <section className="journal-section">
       <div className="section-title"><h2>{calendar?dateText(day,false):day===current?'오늘의 기록':'하루 기록'}</h2>
-        <button className="text-link green" onClick={()=>future?(setStart(day),go('planner')):log({date:day})}>
-          <Plus size={17}/>{future?'식단 추가':'기록 추가'}</button></div>
+        <button className="text-link green" onClick={()=>future?
+          (openSlots(data,day).length?open({type:'addPlan',day}):(setStart(day),go('planner'))):log({date:day})}>
+          <Plus size={17}/>{future?(openSlots(data,day).length?'식단 추가':'식단 보기'):'기록 추가'}</button></div>
       {meals.map(m=><MealCard key={m.id} meal={m}/>)}
       {rest.map(p=><PlanLine key={p.id} plan={p}/>)}
       {!meals.length&&!rest.length&&calendar&&<p className="empty-line">{future?'아직 계획한 식단이 없어요.':'아직 남긴 한 끼가 없어요.'}</p>}

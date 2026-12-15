@@ -44,7 +44,9 @@ export type Meal = z.infer<typeof mealSchema>
 export const planSchema = z.object({
   id, date, slot:z.number().int().min(0).max(2), name:title, foods,
   recipeId:id.optional(), first:food.optional(), locked:z.boolean(), reason:z.string().max(240),
-}).refine(p=>p.id === planKey(p.date,p.slot) && (!p.first || p.foods.includes(p.first)))
+  manual:z.literal(true).optional(),
+}).refine(p=>p.id === planKey(p.date,p.slot) && (!p.first || p.foods.includes(p.first)) &&
+  (p.manual ? !p.recipeId && !p.first && p.locked : Boolean(p.recipeId)))
 export type Plan = z.infer<typeof planSchema>
 export const planKey = (day:string,slot:number) => day + ':' + slot
 export const observationSchema = z.object({
@@ -59,6 +61,7 @@ export type LogDraft = {
   date:string, time:string, name:string, recipeId?:string, planId?:string,
   mealId?:string, foods:string[], tasted:Record<string,Taste>, amount?:Amount,
   memo:string, exact:boolean, offered:string, left:string, direct:string, photo?:Picture, removedPhoto?:boolean,
+  copiedFoods?:string[],
 }
 export type Pending = {id:'draft', draft:LogDraft}
 export function newId() {

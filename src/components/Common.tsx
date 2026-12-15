@@ -84,7 +84,7 @@ export function PictureView({id,src,alt='',thumb=false,className=''}:{id?:string
 export function HelpButton({compact=false}:{compact?:boolean}) {
   const {open}=useApp()
   return <button type="button" className={'help-link '+(compact?'compact':'')} onClick={()=>open({type:'help'})}>
-    <ShieldPlus size={17}/>{compact?'반응 도움':'이상 반응이 있어요'}</button>
+    <ShieldPlus size={17}/>{compact?'응급 안내':'이상 반응이 있어요'}</button>
 }
 export function Problem({text}:{text?:string}) {
   return text ? <div role="alert" className="problem"><AlertCircle size={18}/><span>{text}</span></div>:null
@@ -146,8 +146,8 @@ export function PlanLine({plan:p}:{plan:Plan}) {
   const {data,open}=useApp()
   const problem=checkPlan(p,data)
   return <button type="button" className="meal-card plan-line" onClick={()=>open({type:'plan',plan:p})}>
-    <DishArt recipe={recipeById(p.recipeId)}/><span className="flex-text">
-      <span className="caption">{['첫 끼','두 번째 끼','세 번째 끼'][p.slot]} · 예정{p.locked?' · 고정':''}</span>
+    <DishArt recipe={recipeById(p.recipeId)} food={p.foods.at(-1)}/><span className="flex-text">
+      <span className="caption">{['첫 끼','두 번째 끼','세 번째 끼'][p.slot]} · 예정{p.manual?' · 직접 입력':p.locked?' · 고정':''}</span>
       <strong>{p.name}</strong>
       {problem ? <span className="warn-text">확인 필요 · {problem}</span> :
         p.first && <span className="tiny-tag"><Sprout size={14}/>{p.first} 처음</span>}

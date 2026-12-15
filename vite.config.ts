@@ -13,6 +13,10 @@ export default defineConfig({
         (face:string,part:string)=>Number(part)>=73?face:'')
     }
   }],
-  build: { target: ['es2022', 'ios16', 'safari16', 'chrome108'] },
+  build: { target: ['es2022', 'ios16', 'safari16', 'chrome108'],
+    rollupOptions: { output:{ manualChunks:{
+      framework:['react','react-dom'],storage:['dexie'],schema:['zod']
+    } } }
+  },
   server: { host: '127.0.0.1' },
 })

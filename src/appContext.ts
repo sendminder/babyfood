@@ -1,15 +1,16 @@
 import { createContext, useContext } from 'react'
-import type { Diary, Meal, Pending, Plan, Profile } from './data/model'
+import type { Amount, Diary, Meal, Pending, Plan, Profile } from './data/model'
 import type { Recipe } from './data/food'
 
 export type Tab = 'today' | 'calendar' | 'planner' | 'recipes'
-export type LogInput = {date?:string,meal?:Meal,plan?:Plan,recipe?:Recipe,repeat?:Meal, resume?:boolean}
+export type LogInput = {date?:string,meal?:Meal,plan?:Plan,recipe?:Recipe,repeat?:Meal, resume?:boolean, amount?:Amount}
 export type Sheet =
   | {type:'record',input:LogInput}
   | {type:'draft',input:LogInput}
   | {type:'meal',id:string}
   | {type:'recipe',recipe:Recipe}
   | {type:'schedule',recipe:Recipe,day?:string,slot?:number}
+  | {type:'addPlan',day:string,editing?:Plan}
   | {type:'observe',meal:Meal}
   | {type:'profile',next?:'plan' | Recipe}
   | {type:'help'|'settings'|'backup'|'source'|'foods'|'review'|'createPlan'|'history'}
