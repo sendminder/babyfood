@@ -20,9 +20,9 @@ import {
   entry,
   heldFoods,
 } from '../data/planner'
-import { planKey, slots, type Plan } from '../data/model'
+import { planKey, slots, type Plan, type Serving } from '../data/model'
 import { applyPlans, changeProfile, errorText, savePlanServing } from '../data/store'
-import { bowlWeight, cookerSteps, matchesRecipe, supportsCooker } from '../data/kitchen'
+import { bowlWeight, cookerSteps, kitchenValue, matchesRecipe, supportsCooker } from '../data/kitchen'
 import { BaseGuide, CookerBanner, CubeCalculator } from '../components/Cooker'
 import { DishArt, Favorite, FoodArt, Problem, RecipeTile, SheetFrame } from '../components/Common'
 
@@ -159,16 +159,25 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
   const { profile, portions: counts, setPortion, open, log, notify, close, current, data } = useApp()
   const [localChoice, setLocalChoice] = useState<PortionChoice>({
     count: 1,
-    grams: plan?.unitGrams?.toString(),
+    grams: plan?.partGrams ? undefined : plan?.unitGrams?.toString(),
+    parts: plan?.partGrams?.map(String),
   })
-  const { count, grams } = plan ? localChoice : (counts[r.id] ?? { count: 1 })
+  const choice = plan ? localChoice : (counts[r.id] ?? { count: 1 })
+  const { count, grams, parts } = choice
   const updatePortion = (value: PortionChoice) => (plan ? setLocalChoice(value) : setPortion(r.id, value))
   const base = recipeWeight(r)
-  const unit = grams === undefined ? base : /^\d{1,4}$/.test(grams) ? Number(grams) : NaN
-  const ingredients = portions(r, count, unit)
-  const unitGrams = unit === base ? undefined : unit
-  const canPlan = portions(r, 1, unit).length > 0
-  const changed = plan && unit !== (plan.unitGrams ?? base)
+  const partGrams = parts?.map((value) => kitchenValue(value) ?? 0)
+  const unit = partGrams
+    ? partGrams.reduce((sum, g) => sum + g, 0)
+    : grams === undefined
+      ? base
+      : (kitchenValue(grams) ?? 0)
+  const ingredients = portions(r, count, unit, partGrams)
+  const unitGrams = unit === base && !partGrams ? undefined : unit
+  const single = portions(r, 1, unit, partGrams)
+  const canPlan = single.length > 0
+  const changed =
+    plan && (unit !== (plan.unitGrams ?? base) || partGrams?.join(',') !== plan.partGrams?.join(','))
   const [issue, setIssue] = useState('')
   const [saving, setSaving] = useState(false)
   const [planError, setPlanError] = useState('')
@@ -188,7 +197,7 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
     if (!plan || saving || !canPlan) return
     setSaving(true)
     try {
-      await savePlanServing(plan, unitGrams)
+      await savePlanServing(plan, unitGrams, partGrams)
       close()
       notify('한 끼 준비량을 저장했어요')
     } catch (error) {
@@ -225,8 +234,8 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
                 onClick={() =>
                   open(
                     !profile.checked
-                      ? { type: 'profile', next: r, unitGrams }
-                      : { type: 'schedule', recipe: r, unitGrams },
+                      ? { type: 'profile', next: r, unitGrams, partGrams }
+                      : { type: 'schedule', recipe: r, unitGrams, partGrams },
                   )
                 }
               >
@@ -284,7 +293,7 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
               <button
                 aria-label="1회분 줄이기"
                 disabled={count <= 1}
-                onClick={() => updatePortion({ count: count - 1, grams })}
+                onClick={() => updatePortion({ ...choice, count: count - 1 })}
               >
                 <Minus size={18} />
               </button>
@@ -292,14 +301,21 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
               <button
                 aria-label="1회분 늘리기"
                 disabled={count >= 8}
-                onClick={() => updatePortion({ count: count + 1, grams })}
+                onClick={() => updatePortion({ ...choice, count: count + 1 })}
               >
                 <Plus size={18} />
               </button>
             </div>
           </div>
           <div className="between wrap portion-unit">
-            {grams === undefined ? (
+            {parts ? (
+              <>
+                <span aria-live="polite">한 끼 준비량{canPlan ? ' · ' + unit + ' g' : ''}</span>
+                <button className="text-link" onClick={() => updatePortion({ count })}>
+                  기본량으로
+                </button>
+              </>
+            ) : grams === undefined ? (
               <>
                 <span>한 번에 준비할 양 · {base} g</span>
                 <button className="text-link" onClick={() => updatePortion({ count, grams: String(base) })}>
@@ -328,34 +344,79 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
           <p className="hint">
             손질·조리한 재료의 무게예요. 먹는 양은 아이의 배고픔과 포만 신호에 맞춰 주세요.
           </p>
+          {r.topping && !parts && (
+            <button
+              className="text-link"
+              disabled={!canPlan}
+              onClick={() => updatePortion({ count, parts: single.map((p) => String(p.grams)) })}
+            >
+              쌀죽과 토핑 따로 조절
+            </button>
+          )}
+          {parts && (
+            <div className="parts-editor">
+              <p>한 끼에 쓸 양을 입력해요. 입력 단위는 g이에요.</p>
+              {r.ingredients.map(({ name }, i) => (
+                <label key={name} className="weight-row">
+                  <FoodArt food={name} />
+                  <span className="flex-text">
+                    {ingredientLabel(name)}
+                    {count > 1 && ingredients[i] && (
+                      <small>
+                        {count}회분 · {ingredients[i].grams} g
+                      </small>
+                    )}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={parts[i]}
+                    aria-label={ingredientLabel(name) + ' 한 끼 (g)'}
+                    aria-invalid={!partGrams?.[i]}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      updatePortion({ count, parts: parts.map((g, j) => (i === j ? e.target.value : g)) })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          )}
           {!!ingredients.length && !canPlan && (
             <Problem text="식단에 담으려면 한 끼에 쓸 각 재료가 1 g 이상이어야 해요." />
           )}
           {!ingredients.length ? (
             <Problem
               text={
-                !unit
-                  ? '준비할 양을 양의 정수로 입력해 주세요.'
-                  : '1 g 미만인 재료가 있어요. 만들 분량을 늘려 주세요.'
+                parts
+                  ? unit > 9999
+                    ? '한 끼 재료 합계는 9,999 g까지 입력할 수 있어요.'
+                    : '각 재료의 한 끼 무게를 1 g 이상의 정수로 입력해 주세요.'
+                  : !unit
+                    ? '준비할 양을 양의 정수로 입력해 주세요.'
+                    : '1 g 미만인 재료가 있어요. 만들 분량을 늘려 주세요.'
               }
             />
           ) : (
             <>
-              <ul className="parts">
-                {ingredients.map((x, i) => (
-                  <li key={x.name}>
-                    <FoodArt food={x.name} />
-                    <span className="flex-text">
-                      {r.topping && <small>{i ? '토핑 ' + i : '베이스'}</small>}
-                      {ingredientLabel(x.name)}
-                    </span>
-                    <span className="part-amount">
-                      <b>{x.grams} g</b>
-                      {count > 1 && <small>한 끼 {bowlWeight(x.grams, count)}</small>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {!parts && (
+                <ul className="parts">
+                  {ingredients.map((x, i) => (
+                    <li key={x.name}>
+                      <FoodArt food={x.name} />
+                      <span className="flex-text">
+                        {r.topping && <small>{i ? '토핑 ' + i : '베이스'}</small>}
+                        {ingredientLabel(x.name)}
+                      </span>
+                      <span className="part-amount">
+                        <b>{x.grams} g</b>
+                        {count > 1 && <small>한 끼 {bowlWeight(x.grams, count)}</small>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="between summary" aria-live="polite">
                 <strong>재료 합계</strong>
                 <strong>{total} g</strong>
@@ -402,12 +463,12 @@ export function Schedule({
   day: given,
   slot: slotGiven,
   unitGrams,
+  partGrams,
 }: {
   recipe: Recipe
   day?: string
   slot?: number
-  unitGrams?: number
-}) {
+} & Serving) {
   const { current, data, profile, close, open, notify, setStart, go } = useApp()
   const [day, setLocalDay] = useState(given ?? current)
   const [slot, setSlot] = useState(slotGiven ?? 0)
@@ -417,7 +478,7 @@ export function Schedule({
   const existing = data.plans.find((p) => p.id === planKey(day, slot))
   const candidates = eligibleNew(data, existing?.id, current)
   const fresh = r.foods.find((f) => !profile.known.includes(f) && candidates.includes(f))
-  const row = { ...entry(day, slot, r, fresh), unitGrams }
+  const row = { ...entry(day, slot, r, fresh), unitGrams, partGrams }
   const reason =
     existing && (completed(existing, data.meals) || existing.locked)
       ? '기록했거나 고정한 끼니예요. 다른 자리를 골라 주세요.'
@@ -453,7 +514,12 @@ export function Schedule({
     >
       <div className="stack">
         <h2>{r.name}</h2>
-        <p>한 끼 준비량 · {unitGrams ?? recipeWeight(r)} g</p>
+        <div>
+          <p>한 끼 준비량 · {unitGrams ?? recipeWeight(r)} g</p>
+          {partGrams && (
+            <small>{r.foods.map((f, i) => (i ? f : '쌀죽') + ' ' + partGrams[i] + ' g').join(' · ')}</small>
+          )}
+        </div>
         <label>
           먹을 날짜
           <input

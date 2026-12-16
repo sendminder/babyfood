@@ -359,8 +359,18 @@ export function recipeWeight(r: Recipe) {
 }
 // Allocate leftover grams by largest remainder, keeping the batch total exact.
 // These are preparation quantities only. Never infer intake from a recipe.
-export function portions(recipe: Recipe, n: number, unit = recipeWeight(recipe)) {
+export function portions(recipe: Recipe, n: number, unit = recipeWeight(recipe), partGrams?: number[]) {
   if (!Number.isInteger(n) || n < 1 || n > 8 || !Number.isInteger(unit) || unit <= 0 || unit > 9999) return []
+  if (partGrams) {
+    if (
+      !recipe.topping ||
+      partGrams.length !== recipe.ingredients.length ||
+      partGrams.some((g) => !Number.isInteger(g) || g < 1) ||
+      partGrams.reduce((sum, g) => sum + g, 0) !== unit
+    )
+      return []
+    return recipe.ingredients.map(({ name }, index) => ({ name, grams: partGrams[index] * n }))
+  }
   const base = recipeWeight(recipe)
   const target = n * unit
   const parts = recipe.ingredients.map((part, i) => ({

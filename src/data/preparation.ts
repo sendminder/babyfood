@@ -28,13 +28,20 @@ export function preparation(data: Diary, start: string, days: 1 | 2 | 3 = 3) {
       skipped++
       continue
     }
-    const parts = portions(recipe, 1, plan.unitGrams)
+    const parts = portions(recipe, 1, plan.unitGrams, plan.partGrams)
     if (!parts.length) {
       skipped++
       continue
     }
     count++
-    included.push(plan.id + '/' + recipe.id + '/' + (plan.unitGrams ?? ''))
+    included.push(
+      plan.id +
+        '/' +
+        recipe.id +
+        '/' +
+        (plan.unitGrams ?? '') +
+        (plan.partGrams ? '/' + plan.partGrams.join(',') : ''),
+    )
     for (const { name, grams } of parts) {
       if (plan.first === name && !data.profile.known.includes(name)) {
         first.add(name)

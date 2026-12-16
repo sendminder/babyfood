@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Info, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
-import { ages, textures, unique, type Profile } from '../data/model'
+import { ages, textures, unique, type Profile, type Serving } from '../data/model'
 import { allNames, conflicts, ingredientNames, type Recipe } from '../data/food'
 import { dateText, today } from '../data/dates'
 import { allergenHistory, eligibility, firstMeals, heldFoods, pendingFoods } from '../data/planner'
 import { changeProfile, errorText } from '../data/store'
 import { FoodArt, FoodPicker, HelpButton, Problem, RowButton, SheetFrame } from './Common'
 
-export function ProfileEditor({ next, unitGrams }: { next?: 'plan' | Recipe; unitGrams?: number }) {
+export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | Recipe } & Serving) {
   const { profile, data, close, replace, notify } = useApp()
   const [p, setP] = useState<Profile>(profile)
   const [step, setStep] = useState(0)
@@ -37,7 +37,9 @@ export function ProfileEditor({ next, unitGrams }: { next?: 'plan' | Recipe; uni
         prepChecklist: current.prepChecklist,
       }))
       if (next && !problem)
-        replace(next === 'plan' ? { type: 'createPlan' } : { type: 'schedule', recipe: next, unitGrams })
+        replace(
+          next === 'plan' ? { type: 'createPlan' } : { type: 'schedule', recipe: next, unitGrams, partGrams },
+        )
       else {
         close()
         notify('설정을 저장했어요')

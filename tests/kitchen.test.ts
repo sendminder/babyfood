@@ -175,3 +175,62 @@ test('prep totals separate rice, toppings, first exposures and ingredients for m
   data.profile.uncertainReaction = true
   assert.equal(preparation(data, date).count, 0)
 })
+
+test('individual topping weights keep all catalogue foods, including those under observation', () => {
+  const recipe = recipeById('top-beef-broccoli-carrot')!
+  const weights = [50, 15, 10, 15]
+  assert.deepEqual(portions(recipe, 3, 90, weights), [
+    { name: '쌀', grams: 150 },
+    { name: '소고기', grams: 45 },
+    { name: '브로콜리', grams: 30 },
+    { name: '당근', grams: 45 },
+  ])
+  for (const invalid of [
+    [55, 15, 20],
+    [60, 0, 10, 20],
+    [60, 10.5, 10.5, 9],
+    [60, 5, 5, 5],
+    [60, 10, NaN, 10],
+  ]) {
+    assert.deepEqual(portions(recipe, 1, 90, invalid), [])
+  }
+  assert.deepEqual(portions(recipes[0], 1, 90, [60, 10, 20]), [])
+  const date = '2026-12-16'
+  const plan = { ...entry(date, 0, recipe, '당근'), unitGrams: 90, partGrams: weights }
+  const diary: Diary = {
+    plans: [plan],
+    profile: {
+      ...initialProfile,
+      age: '7~8개월',
+      checked: date,
+      ready: 'yes',
+      risk: 'none',
+      known: ['쌀', '소고기', '브로콜리'],
+    },
+    meals: [],
+    observations: [],
+  }
+  const prep = preparation(diary, date)
+  assert.deepEqual(prep.first, ['당근'])
+  assert.equal(prep.riceTotal, 50)
+  assert.deepEqual(
+    prep.toppings.map((x) => x.grams),
+    [15, 10],
+  )
+  diary.plans[0] = { ...plan, partGrams: [55, 10, 10, 15] }
+  assert.notEqual(prep.key, preparation(diary, date).key)
+  diary.profile.blocked = ['소고기']
+  assert.equal(preparation(diary, date).count, 0)
+})
+test('cube overrides are restricted to real ingredients and positive whole gram sizes', () => {
+  for (const cubeByFood of [{ 소고기: 0 }, { 소고기: -1 }, { 소고기: 0.2 }, { 소고기: 1000 }, { 레몬: 10 }]) {
+    assert.ok(
+      !profileSchema.safeParse({ ...initialProfile, kitchen: { myCooker: true, cubeByFood } }).success,
+    )
+  }
+  const profile = profileSchema.parse({
+    ...initialProfile,
+    kitchen: { myCooker: true, cubeByFood: { 소고기: 10, 단호박: 15 } },
+  })
+  assert.deepEqual(profile.kitchen?.cubeByFood, { 소고기: 10, 단호박: 15 })
+})

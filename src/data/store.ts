@@ -247,7 +247,7 @@ export function applyPlans(rows: Plan[], replaceLocked = false, preferToppings?:
     if (preferToppings !== undefined) await db.profiles.put({ ...d.profile, preferToppings })
   })
 }
-export function savePlanServing(original: Plan, unitGrams: number | undefined) {
+export function savePlanServing(original: Plan, unitGrams: number | undefined, partGrams?: number[]) {
   return db.transaction('rw', db.profiles, db.plans, db.meals, db.observations, async () => {
     const d = await readDiary()
     const plan = d.plans.find((p) => p.id === original.id)
@@ -257,11 +257,12 @@ export function savePlanServing(original: Plan, unitGrams: number | undefined) {
       plan.date < today() ||
       completed(plan, d.meals) ||
       plan.recipeId !== original.recipeId ||
-      plan.unitGrams !== original.unitGrams
+      plan.unitGrams !== original.unitGrams ||
+      plan.partGrams?.join(',') !== original.partGrams?.join(',')
     ) {
       throw new Error('끼니가 변경됐어요. 식단을 다시 열어 주세요.')
     }
-    const next = planSchema.parse({ ...plan, unitGrams })
+    const next = planSchema.parse({ ...plan, unitGrams, partGrams })
     const reason = checkPlan(next, d)
     if (reason) throw new Error(reason)
     await db.plans.put(present(next))

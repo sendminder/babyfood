@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { useApp } from '../appContext'
 import { changeProfile, errorText } from '../data/store'
 import { kitchenSchema, type Kitchen } from '../data/model'
+import type { Ingredient } from '../data/food'
 import { servingBreakdown } from '../data/preparation'
 import {
   bowlWeight,
@@ -127,7 +128,7 @@ export function Cooker({
           waterMl: kitchenValue(water),
           minutes: kitchenValue(minutes),
           cookedGrams: finished,
-          servingGrams: unit,
+          servingGrams: mixed && unit === undefined ? p.kitchen?.servingGrams : unit,
           note: note.trim() || undefined,
         }),
       }))
@@ -325,17 +326,33 @@ export function BaseGuide({ grams, count }: { grams: number; count: number }) {
   )
 }
 
-export function CubeCalculator({ parts }: { parts: { name: string; grams: number }[] }) {
+export function CubeCalculator({ parts }: { parts: { name: Ingredient; grams: number }[] }) {
   const { profile, notify } = useApp()
   const [expanded, setExpanded] = useState(false)
   const [size, setSize] = useState(String(profile.kitchen?.cubeGrams ?? 10))
+  const [overrides, setOverrides] = useState<Partial<Record<Ingredient, string>>>(() =>
+    Object.fromEntries(
+      Object.entries(profile.kitchen?.cubeByFood ?? {}).map(([name, grams]) => [name, String(grams)]),
+    ),
+  )
+  const [individual, setIndividual] = useState(() => parts.some((p) => !!overrides[p.name]))
   const [issue, setIssue] = useState('')
   const cube = kitchenValue(size)
+  const sizes = parts.map(({ name }) => (individual ? (kitchenValue(overrides[name] ?? '') ?? cube) : cube))
+  const valid = !!cube && sizes.every((g) => !!g && g <= 999)
   async function storeSize() {
-    if (!cube) return
+    if (!valid) return
     try {
-      await changeProfile((p) => ({ ...p, kitchen: { myCooker: false, ...p.kitchen, cubeGrams: cube } }))
-      setIssue('다음에도 ' + cube + ' g 기준으로 계산해요.')
+      await changeProfile((p) => {
+        const cubeByFood = { ...p.kitchen?.cubeByFood }
+        for (const { name } of parts) {
+          const weight = kitchenValue(overrides[name] ?? '')
+          if (individual && weight) cubeByFood[name] = weight
+          else delete cubeByFood[name]
+        }
+        return { ...p, kitchen: { myCooker: false, ...p.kitchen, cubeGrams: cube, cubeByFood } }
+      })
+      setIssue(individual ? '재료별 큐브 무게를 저장했어요.' : '다음에도 ' + cube + ' g 기준으로 계산해요.')
     } catch (e) {
       notify(errorText(e))
       setIssue(errorText(e))
@@ -348,7 +365,7 @@ export function CubeCalculator({ parts }: { parts: { name: string; grams: number
       </button>
       {expanded && (
         <div className="inset">
-          <p>같은 무게로 나눈 토핑만 계산해요. 재료마다 실제 무게를 먼저 확인해 주세요.</p>
+          <p>토핑 큐브 한 개를 저울로 재 주세요. 재료별로 다르면 따로 입력할 수 있어요.</p>
           <NumberField
             label="큐브 한 개 무게 (g)"
             max={3}
@@ -358,14 +375,53 @@ export function CubeCalculator({ parts }: { parts: { name: string; grams: number
               setSize(s)
             }}
           />
-          {cube ? (
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={individual}
+              onChange={(e) => {
+                setIndividual(e.target.checked)
+                setIssue('')
+              }}
+            />
+            재료마다 다른 큐브 무게 사용
+          </label>
+          {individual && (
+            <div className="cube-custom">
+              <p className="hint">빈칸은 위의 기본 무게를 사용해요.</p>
+              {parts.map(({ name }) => (
+                <label key={name} className="weight-row">
+                  <FoodArt food={name} />
+                  <span className="flex-text">{name} (g)</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={3}
+                    placeholder={size}
+                    value={overrides[name] ?? ''}
+                    aria-label={name + ' 큐브 한 개 (g)'}
+                    aria-invalid={Number.isNaN(kitchenValue(overrides[name] ?? ''))}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      setOverrides({ ...overrides, [name]: e.target.value })
+                      setIssue('')
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          {valid ? (
             <>
               <ul className="cube-list" aria-live="polite">
-                {parts.map((p) => (
+                {parts.map((p, i) => (
                   <li key={p.name}>
                     <FoodArt food={p.name} />
-                    <span>{p.name}</span>
-                    <b>{cubeLabel(p.grams, cube)}</b>
+                    <span className="flex-text">
+                      {p.name}
+                      {individual && <small>{sizes[i]} g씩</small>}
+                    </span>
+                    <b>{cubeLabel(p.grams, sizes[i]!)}</b>
                   </li>
                 ))}
               </ul>

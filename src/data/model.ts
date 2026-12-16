@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { validDay } from './dates'
+import { ingredientNames } from './food'
 
 export const amounts = ['안 먹음', '조금', '반쯤', '다 먹음', '양 모름'] as const
 export type Amount = (typeof amounts)[number]
@@ -32,6 +33,7 @@ const title = z.string().trim().min(1).max(100)
 const note = z.string().max(1500)
 const grams = z.number().int().min(0).max(5000)
 const kitchenNumber = z.number().int().min(1).max(9999)
+const cubeWeight = z.number().int().positive().max(999)
 export const kitchenSchema = z.object({
   myCooker: z.boolean(),
   mode: z.string().max(32).optional(),
@@ -42,7 +44,8 @@ export const kitchenSchema = z.object({
   cookedGrams: kitchenNumber.optional(),
   servingGrams: kitchenNumber.optional(),
   note: z.string().max(300).optional(),
-  cubeGrams: z.number().int().positive().max(999).optional(),
+  cubeGrams: cubeWeight.optional(),
+  cubeByFood: z.partialRecord(z.enum(ingredientNames), cubeWeight).optional(),
 })
 export type Kitchen = z.infer<typeof kitchenSchema>
 export const profileSchema = z.object({
@@ -126,14 +129,20 @@ export const planSchema = z
     reason: z.string().max(240),
     manual: z.literal(true).optional(),
     unitGrams: kitchenNumber.optional(),
+    // In recipe order, always a full serving. The ingredient list cannot be edited this way.
+    partGrams: z.array(kitchenNumber).min(2).max(4).optional(),
   })
   .refine(
     (p) =>
       p.id === planKey(p.date, p.slot) &&
       (!p.first || p.foods.includes(p.first)) &&
+      (!p.partGrams ||
+        (p.partGrams.length === p.foods.length &&
+          p.partGrams.reduce((sum, value) => sum + value, 0) === p.unitGrams)) &&
       (p.manual ? !p.recipeId && !p.first && !p.unitGrams && p.locked : Boolean(p.recipeId)),
   )
 export type Plan = z.infer<typeof planSchema>
+export type Serving = Pick<Plan, 'unitGrams' | 'partGrams'>
 export const planKey = (day: string, slot: number) => day + ':' + slot
 export const observationSchema = z.object({
   id,

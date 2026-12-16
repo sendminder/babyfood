@@ -57,7 +57,7 @@ function Panel({ sheet: s }: { sheet: Sheet }) {
     case 'backup':
       return <Backup />
     case 'profile':
-      return <ProfileEditor next={s.next} unitGrams={s.unitGrams} />
+      return <ProfileEditor next={s.next} unitGrams={s.unitGrams} partGrams={s.partGrams} />
     case 'recipe':
       return <RecipeDetail recipe={s.recipe} plan={s.plan} />
     case 'prep':
@@ -65,7 +65,15 @@ function Panel({ sheet: s }: { sheet: Sheet }) {
     case 'cooker':
       return <Cooker riceTotal={s.riceTotal} count={s.count} bases={s.bases} />
     case 'schedule':
-      return <Schedule recipe={s.recipe} day={s.day} slot={s.slot} unitGrams={s.unitGrams} />
+      return (
+        <Schedule
+          recipe={s.recipe}
+          day={s.day}
+          slot={s.slot}
+          unitGrams={s.unitGrams}
+          partGrams={s.partGrams}
+        />
+      )
     case 'createPlan':
       return <PlanMaker />
     case 'addPlan':

@@ -589,6 +589,40 @@ input[type='checkbox'] {
 .parts .ingredient-art {
   width: 36px;
 }
+.parts-editor {
+  margin-block: 12px;
+  padding: 14px;
+  background: var(--oat);
+  border-radius: 16px;
+}
+.parts-editor p {
+  font-size: 0.91rem;
+  color: var(--soft);
+  margin-bottom: 6px;
+}
+.weight-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-block: 6px;
+  flex-wrap: wrap;
+}
+.weight-row .flex-text {
+  flex: 1 1 5em;
+  gap: 2px;
+}
+.weight-row .ingredient-art {
+  width: 34px;
+}
+.weight-row input {
+  margin: 0 0 0 auto;
+  width: 5em;
+  padding-inline: 10px;
+  text-align: right;
+}
+.weight-row input[aria-invalid='true'] {
+  border-color: var(--red);
+}
 .parts b {
   margin-left: auto;
 }
@@ -668,6 +702,7 @@ input[type='checkbox'] {
 .cube-list li {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   border-bottom: 1px solid var(--rule);
   padding: 7px 0;

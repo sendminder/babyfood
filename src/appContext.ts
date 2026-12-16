@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { Amount, Diary, Meal, Observation, Pending, Plan, Profile, Taste } from './data/model'
+import type { Amount, Diary, Meal, Observation, Pending, Plan, Profile, Serving, Taste } from './data/model'
 import type { Recipe } from './data/food'
 
 export type Tab = 'today' | 'calendar' | 'planner' | 'recipes'
@@ -20,16 +20,16 @@ export type Sheet =
   | { type: 'recipe'; recipe: Recipe; plan?: Plan }
   | { type: 'cooker'; riceTotal?: number; count?: number; bases?: number[] }
   | { type: 'prep' }
-  | { type: 'schedule'; recipe: Recipe; day?: string; slot?: number; unitGrams?: number }
+  | ({ type: 'schedule'; recipe: Recipe; day?: string; slot?: number } & Serving)
   | { type: 'addPlan'; day: string; editing?: Plan }
   | { type: 'observe'; meal: Meal; observation?: Observation }
-  | { type: 'profile'; next?: 'plan' | Recipe; unitGrams?: number }
+  | ({ type: 'profile'; next?: 'plan' | Recipe } & Serving)
   | { type: 'help' | 'settings' | 'backup' | 'source' | 'foods' | 'review' | 'createPlan' }
   | { type: 'history'; observedOnly?: boolean }
   | { type: 'plan'; plan: Plan }
 
 export type Message = { title: string; undo?: () => void }
-export type PortionChoice = { count: number; grams?: string }
+export type PortionChoice = { count: number; grams?: string; parts?: string[] }
 export type Context = {
   data: Diary
   profile: Profile

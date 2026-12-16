@@ -263,3 +263,25 @@ test('serving changes, saved cooker values and topping preferences survive backu
   assert.equal((await readDiary()).meals[0].grams, undefined)
   await assert.rejects(savePlanServing(saved.plans[0], 50))
 })
+
+test('custom ingredient weights persist in a backup and stale edits cannot overwrite the same total', async () => {
+  await setup()
+  const recipe = recipes.find((r) => r.id === 'top-beef-zucchini')!
+  const original = { ...entry(date, 0, recipe), unitGrams: 80, partGrams: [55, 10, 15] }
+  await changeProfile((p) => ({ ...p, kitchen: { myCooker: true, cubeByFood: { 애호박: 15, 소고기: 10 } } }))
+  await applyPlans([original])
+  await assert.rejects(savePlanServing(original, 80, [70, 10, 0]))
+  await assert.rejects(savePlanServing(original, 80, [55, 10, 10]))
+  await savePlanServing(original, 80, [50, 15, 15])
+  await assert.rejects(savePlanServing(original, 80, [50, 10, 20]))
+  const before = await readDiary()
+  assert.deepEqual(before.plans[0].partGrams, [50, 15, 15])
+  const archive = await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(archive, password))
+  assert.deepEqual(await readDiary(), before)
+  await savePlanServing(before.plans[0], undefined)
+  const reset = (await readDiary()).plans[0]
+  assert.equal(reset.partGrams, undefined)
+  assert.equal(reset.unitGrams, undefined)
+})

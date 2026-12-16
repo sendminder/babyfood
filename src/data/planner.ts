@@ -112,7 +112,10 @@ export function checkPlan(plan: Plan, d: Diary) {
   const r = recipeById(plan.recipeId)
   if (!r || r.foods.join('|') !== plan.foods.join('|') || plan.name !== r.name)
     return '식단 구성을 다시 확인해 주세요.'
-  if (plan.unitGrams !== undefined && !portions(r, 1, plan.unitGrams).length)
+  if (
+    (plan.unitGrams !== undefined || plan.partGrams) &&
+    !portions(r, 1, plan.unitGrams, plan.partGrams).length
+  )
     return '한 끼에 쓸 재료가 각각 1 g 이상이 되도록 분량을 늘려 주세요.'
   const reason = dishProblem(r, d.profile, plan.first)
   if (reason) return reason
