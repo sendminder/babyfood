@@ -596,6 +596,10 @@ test('recipe scheduling carries one adjusted serving, never the full batch or a 
   const search = area.getByRole('searchbox')
   await search.fill('마이아 마이쿠커')
   await expect(area.locator('.recipe-tile')).toHaveCount(34)
+  await search.fill('마이아 마이쿠커 두유제조기')
+  await expect(area.locator('.recipe-tile')).toHaveCount(34)
+  await search.fill('두유')
+  await expect(area.locator('.recipe-tile')).toHaveCount(0)
   await search.fill('두유제조기')
   await expect(area.locator('.recipe-tile').filter({ hasText: '퓌레' })).toHaveCount(0)
   await btn(area, '토핑 이유식').tap()
@@ -662,6 +666,23 @@ test('custom rice and individual cube weights carry through a saved topping meal
   await expect(panel.getByRole('alert')).toContainText('큐브 무게')
   await pumpkin.fill('15')
   await panel.getByLabel('애호박 큐브 한 개 (g)').fill('20')
+  await protein.focus()
+  const editorTop = () =>
+    protein.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top -
+        el.closest('.sheet-content')!.getBoundingClientRect().top +
+        el.closest('.sheet-content')!.scrollTop,
+    )
+  const position = await editorTop()
+  await protein.fill('')
+  await expect(protein).toBeFocused()
+  await expect(btn(panel, '한 단계씩 조리하기')).toBeDisabled()
+  await expect(btn(panel, '기기 안내와 소분 계산')).toBeDisabled()
+  expect(Math.abs((await editorTop()) - position)).toBeLessThan(2)
+  await protein.fill('15')
+  await expect(pumpkin).toHaveValue('15')
+  await expect(btn(panel, '한 단계씩 조리하기')).toBeEnabled()
   await expect(panel.locator('.cube-list li').nth(0)).toContainText('4개 + 5 g')
   await expect(panel.locator('.cube-list li').nth(1)).toContainText('3개')
   await expect(panel.locator('.cube-list li').nth(2)).toContainText('2개 + 5 g')
@@ -693,4 +714,112 @@ test('custom rice and individual cube weights carry through a saved topping meal
   await page.locator('.prep-banner').tap()
   await expect(panel.locator('.prep-base')).toContainText('55 g')
   await expect(panel.locator('.prep-group li').first()).toContainText('10 g')
+})
+
+test('guided cooking resumes a MYA batch offline without turning it into a meal', async ({
+  page,
+  context,
+}, info) => {
+  await ready(page)
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await nav(page, '레시피')
+  const area = page.locator('.recipes-page')
+  const panel = top(page)
+  await btn(area, '토핑 이유식').tap()
+  await area.getByText('소고기·브로콜리·당근 토핑', { exact: true }).tap()
+  await btn(panel, '마이쿠커').tap()
+  await btn(panel, '1회분 늘리기').tap()
+  await btn(panel, '한 단계씩 조리하기').tap()
+  await expect(panel.locator('.cook-head')).toContainText('2회분 · 조리 후 총')
+  await expect(panel.locator('.parts li').first()).toContainText('120 g')
+  await btn(panel, '조리 시작').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('마이쿠커 준비')
+  await expect(panel.locator('.cook-stage')).not.toContainText('120 g')
+  await btn(panel, '다음 단계').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('쌀죽 조리')
+  await expect(panel.locator('.cook-stage')).not.toContainText('120 g')
+  await page.screenshot({ path: info.outputPath('guide-cooker.png') })
+  await btn(panel, '다음 단계').tap()
+  await expect(panel.locator('.cook-stage')).toContainText('조리 후 120 g')
+  await btn(panel, '완성량으로 소분 계산').tap()
+  await expect(panel.getByRole('heading', { name: '필요한 쌀죽 120 g' })).toBeVisible()
+  await panel.getByLabel('완성 쌀죽 (g)').fill('500')
+  await btn(panel, '마이쿠커 설정 저장').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('완성한 쌀죽 소분')
+  await btn(panel, '다음 단계').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('소고기 토핑 준비')
+  await page.goBack()
+  await expect(page.locator('dialog[open]')).toHaveCount(1)
+  await expect(btn(panel, '4단계부터 이어보기')).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  await nav(page, '레시피')
+  await area.locator('.cook-bookmark').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('소고기 토핑 준비')
+  await expect(panel.locator('.cook-stage')).toContainText('조리 후 20 g')
+  await btn(panel, '이전 단계').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('완성한 쌀죽 소분')
+  await btn(panel, '다음 단계').tap()
+  await btn(panel, '다음 단계').tap()
+  await expect(panel.locator('.cook-stage h3')).toHaveText('브로콜리 토핑 준비')
+  await page.screenshot({ path: info.outputPath('guide-topping.png') })
+  for (const title of ['당근 토핑 준비', '토핑 올리기', '질감과 온도 확인']) {
+    await btn(panel, '다음 단계').tap()
+    await expect(panel.locator('.cook-stage h3')).toHaveText(title)
+  }
+  await btn(panel, '안내 마침').tap()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(area.locator('.cook-bookmark')).toHaveCount(0)
+  await nav(page, '오늘')
+  await expect(page.locator('.journal-hero')).toBeVisible()
+  await expect(page.locator('.journal-section .meal-card')).toHaveCount(0)
+})
+
+test('wake lock starts only on tap and is released when leaving the cooking guide', async ({ page }) => {
+  await page.addInitScript(() => {
+    const state = { requests: 0, releases: 0 }
+    Object.assign(window, { lightTest: state })
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          state.requests++
+          if (state.requests === 1) throw new Error('power saving mode')
+          const sentinel = new EventTarget()
+          return Object.assign(sentinel, {
+            released: false,
+            release: async () => {
+              state.releases++
+              sentinel.dispatchEvent(new Event('release'))
+            },
+          })
+        },
+      },
+    })
+  })
+  const counts = () =>
+    page.evaluate(() => (window as Window & { lightTest?: { requests: number; releases: number } }).lightTest)
+  await ready(page)
+  await nav(page, '레시피')
+  await page.locator('.recipes-page').getByText('고구마 사과 퓌레', { exact: true }).tap()
+  const panel = top(page)
+  await btn(panel, '한 단계씩 조리하기').tap()
+  await expect.poll(counts).toEqual({ requests: 0, releases: 0 })
+  await btn(panel, '화면 켜두기').tap()
+  await expect(panel.getByRole('status')).toContainText('지금은 화면을 켜 둘 수 없어요')
+  await btn(panel, '화면 켜두기').tap()
+  await expect.poll(counts).toEqual({ requests: 2, releases: 0 })
+  await btn(panel, '조리 시작').tap()
+  await expect(panel.locator('.cook-stage')).toContainText('고구마 준비')
+  await expect(panel.locator('.cook-stage')).not.toContainText('마이쿠커')
+  await shut(page)
+  await expect.poll(counts).toEqual({ requests: 2, releases: 1 })
+  await shut(page)
+  await page.locator('.cook-bookmark').tap()
+  await expect(btn(panel, '화면 켜두기')).toHaveAttribute('aria-pressed', 'false')
+  await btn(panel, '이어보기 지우고 닫기').tap()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect(page.locator('.cook-bookmark')).toHaveCount(0)
 })

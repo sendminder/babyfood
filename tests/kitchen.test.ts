@@ -13,6 +13,8 @@ import {
 import { initialProfile, profileSchema, type Diary } from '../src/data/model'
 import { buildDraft, checkPlan, entry, manualEntry } from '../src/data/planner'
 import { preparation, servingBreakdown } from '../src/data/preparation'
+import { cookingGuide, sameCooking } from '../src/data/guidance'
+import { curator, recipeWeight } from '../src/data/food'
 
 test('MYA calculations are limited to prepared rice and integer quantities', () => {
   assert.deepEqual(divideGrams(500, 60), { full: 8, extra: 20 })
@@ -23,8 +25,9 @@ test('MYA calculations are limited to prepared rice and integer quantities', () 
   assert.equal(cookingRuns(180, undefined), undefined)
   assert.equal(cookingRuns(180, 0), undefined)
   for (const r of recipes)
-    for (const term of ['마이쿠커', '두유제조기', '마이아마이쿠커', 'mya'])
+    for (const term of ['마이쿠커', '두유제조기', '마이아마이쿠커', 'mya', '마이아 마이쿠커 두유제조기'])
       assert.equal(matchesRecipe(r, term), r.foods.includes('쌀'))
+  for (const r of recipes) assert.equal(matchesRecipe(r, '두유'), false)
   assert.equal(kitchenValue(''), undefined)
   assert.equal(kitchenValue('300'), 300)
   for (const x of ['0', '-10', '1.3', '3e1', '0x15', '10000', '쌀']) assert.ok(Number.isNaN(kitchenValue(x)))
@@ -233,4 +236,74 @@ test('cube overrides are restricted to real ingredients and positive whole gram 
     kitchen: { myCooker: true, cubeByFood: { 소고기: 10, 단호박: 15 } },
   })
   assert.deepEqual(profile.kitchen?.cubeByFood, { 소고기: 10, 단호박: 15 })
+})
+
+test('cooking guidance keeps every ingredient and replaces only the rice instructions for MYA', () => {
+  for (const recipe of recipes) {
+    const state = {
+      id: 'case',
+      date: '2026-12-16',
+      version: curator.version,
+      recipeId: recipe.id,
+      count: 3,
+      unitGrams: recipeWeight(recipe),
+      myCooker: false,
+      index: 0,
+    }
+    const guide = cookingGuide(state, initialProfile, state.date)!
+    assert.deepEqual(
+      guide.steps.map((s) => s.body),
+      recipe.steps,
+    )
+    assert.deepEqual(
+      guide.steps.filter((s) => s.ingredient).map((s) => s.ingredient),
+      recipe.foods,
+    )
+    assert.equal(
+      guide.parts.reduce((s, p) => s + p.grams, 0),
+      3 * state.unitGrams,
+    )
+    const withDevice = cookingGuide({ ...state, myCooker: true }, initialProfile, state.date)
+    if (!recipe.foods.includes('쌀')) assert.equal(withDevice, undefined)
+    else {
+      assert.deepEqual(
+        withDevice!.steps.slice(0, 3).map((s) => s.cooker),
+        ['setup', 'cook', 'measure'],
+      )
+      assert.deepEqual(
+        withDevice!.steps.slice(3).map((s) => s.body),
+        recipe.steps.slice(1),
+      )
+      assert.equal(withDevice!.steps[0].grams, undefined)
+      assert.equal(withDevice!.steps[1].grams, undefined)
+      assert.equal(withDevice!.steps[2].grams, recipe.ingredients[0].grams * 3)
+    }
+  }
+})
+test('cooking bookmarks expire and recheck recipe versions, exclusions and changed quantities', () => {
+  const state = {
+    id: 'case',
+    date: '2026-12-16',
+    version: curator.version,
+    recipeId: 'top-tofu',
+    count: 3,
+    unitGrams: 90,
+    partGrams: [70, 20],
+    myCooker: true,
+    index: 2,
+  }
+  assert.ok(sameCooking(state, { ...state, index: 3 }))
+  assert.ok(!sameCooking(state, { ...state, partGrams: [60, 30] }))
+  assert.equal(cookingGuide(state, initialProfile, state.date)?.steps[2].grams, 210)
+  assert.equal(cookingGuide(state, initialProfile, '2026-12-17'), undefined)
+  assert.equal(cookingGuide(state, { ...initialProfile, held: ['대두'] }, state.date), undefined)
+  for (const bad of [
+    { version: 'old' },
+    { recipeId: 'unknown' },
+    { index: 150 },
+    { partGrams: [30, 20] },
+    { count: 0 },
+  ]) {
+    assert.equal(cookingGuide({ ...state, ...bad }, initialProfile, state.date), undefined)
+  }
 })

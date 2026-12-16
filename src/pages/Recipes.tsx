@@ -24,6 +24,7 @@ import { planKey, slots, type Plan, type Serving } from '../data/model'
 import { applyPlans, changeProfile, errorText, savePlanServing } from '../data/store'
 import { bowlWeight, cookerSteps, kitchenValue, matchesRecipe, supportsCooker } from '../data/kitchen'
 import { BaseGuide, CookerBanner, CubeCalculator } from '../components/Cooker'
+import { CookAction, CookBookmark } from '../components/GuidedRecipe'
 import { DishArt, Favorite, FoodArt, Problem, RecipeTile, SheetFrame } from '../components/Common'
 
 export function Recipes() {
@@ -56,6 +57,7 @@ export function Recipes() {
           즐겨찾기
         </button>
       </div>
+      <CookBookmark />
       <div className="search-box">
         <Search size={20} />
         <input
@@ -264,6 +266,16 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
           </div>
           <Favorite recipe={r} />
         </div>
+        {!excluded.length && (
+          <CookAction
+            disabled={!canPlan}
+            recipe={r}
+            count={count}
+            unitGrams={unit}
+            partGrams={partGrams}
+            myCooker={withCooker}
+          />
+        )}
         {supportsCooker(r) && (
           <section className="tool-choice">
             <h3>쌀죽 베이스 준비</h3>
@@ -276,7 +288,7 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
               </button>
             </div>
             <Problem text={issue} />
-            {withCooker && ingredients[0] && <BaseGuide grams={ingredients[0].grams} count={count} />}
+            {withCooker && <BaseGuide grams={ingredients[0]?.grams} count={count} />}
           </section>
         )}
         {excluded.length > 0 && <Problem text={'제외·보류 중인 재료가 있어요. ' + excluded.join(', ')} />}
@@ -361,9 +373,9 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
                   <FoodArt food={name} />
                   <span className="flex-text">
                     {ingredientLabel(name)}
-                    {count > 1 && ingredients[i] && (
+                    {count > 1 && (
                       <small>
-                        {count}회분 · {ingredients[i].grams} g
+                        {count}회분 · {ingredients[i]?.grams ?? '—'} g
                       </small>
                     )}
                   </span>
@@ -424,9 +436,9 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
               {grams !== undefined && (
                 <p className="hint">재료량을 1 g 단위로 맞췄어요. 농도를 맞출 물은 제외했어요.</p>
               )}
-              {r.topping && <CubeCalculator parts={ingredients.slice(1)} />}
             </>
           )}
+          {r.topping && <CubeCalculator parts={ingredients.slice(1)} />}
         </section>
         <section>
           <h3>만드는 법</h3>

@@ -885,3 +885,153 @@ input[type='checkbox'] {
     flex-basis: 50%;
   }
 }
+
+.cook-start {
+  background: var(--mint);
+  color: var(--green);
+  border-color: transparent;
+}
+.cook-sheet .sheet-window {
+  height: min(100%, 780px);
+}
+.cook-body {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+.cook-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cook-head > .flex-text {
+  flex: 1 1 9rem;
+}
+.cook-light {
+  margin-left: auto;
+}
+.cook-light small {
+  display: block;
+  margin-top: 6px;
+}
+.cook-progress {
+  display: flex;
+  width: 100%;
+  gap: 5px;
+}
+.cook-progress span {
+  height: 6px;
+  flex: 1;
+  background: #e7e7dc;
+  border-radius: 8px;
+}
+.cook-progress .past {
+  background: var(--leaf);
+}
+.cook-stage {
+  border-radius: 24px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #fff2d8;
+  gap: 9px;
+}
+.cook-stage .stage-art {
+  width: 104px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  background: var(--paper);
+  margin-bottom: 6px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.stage-art .ingredient-art {
+  width: 80%;
+}
+.stage-art .dish-art {
+  width: 100%;
+  height: 100%;
+}
+.stage-art .art-only .ingredient-art {
+  width: 80%;
+}
+.cook-stage small {
+  color: #755631;
+  font-weight: 650;
+}
+.cook-stage h3 {
+  font-size: 1.55rem;
+  text-align: center;
+}
+.sheet-content .cook-stage > h3:not(:only-child) {
+  margin: 0;
+}
+.cook-stage strong {
+  font-size: 1rem;
+  color: var(--green);
+  text-align: center;
+}
+.cook-stage p {
+  font-size: 1.18rem;
+  margin-top: 7px;
+  line-height: 1.68;
+  font-weight: 570;
+  width: 100%;
+}
+.cook-body .cooker-guide,
+.cook-body .hint {
+  margin: 0;
+}
+.cook-sheet .sheet-footer button {
+  min-height: 54px;
+  font-size: 1.04rem;
+}
+.cook-sheet .sheet-footer .split-buttons {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+.cook-bookmark small {
+  white-space: normal;
+}
+@media (max-height: 670px) {
+  .cook-body {
+    gap: 14px;
+  }
+  .cook-stage {
+    padding: 16px;
+    gap: 6px;
+  }
+  .cook-stage .stage-art {
+    height: 72px;
+    width: 72px;
+  }
+  .cook-stage .stage-art svg {
+    height: 44px;
+    width: 44px;
+  }
+  .cook-stage p {
+    font-size: 1.06rem;
+    margin-top: 0;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .cook-stage .stage-art,
+  .cook-stage small {
+    display: none;
+  }
+  .cook-head {
+    font-size: 0.9rem;
+  }
+  .cook-stage {
+    padding: 12px;
+  }
+  .cook-stage h3 {
+    font-size: 1.18rem;
+  }
+  .cook-sheet .sheet-footer button {
+    min-height: 44px;
+  }
+}

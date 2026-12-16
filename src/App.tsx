@@ -17,6 +17,7 @@ import { Calendar } from './pages/Calendar'
 import { Planner, PlanDetail, PlanMaker } from './pages/Planner'
 import { MenuEditor } from './components/MenuEditor'
 import { Cooker } from './components/Cooker'
+import { GuidedRecipe } from './components/GuidedRecipe'
 import { Preparation } from './components/Preparation'
 import { Recipes, RecipeDetail, Schedule } from './pages/Recipes'
 import { HelpButton } from './components/Common'
@@ -62,6 +63,8 @@ function Panel({ sheet: s }: { sheet: Sheet }) {
       return <RecipeDetail recipe={s.recipe} plan={s.plan} />
     case 'prep':
       return <Preparation />
+    case 'cook':
+      return <GuidedRecipe cooking={s.cooking} />
     case 'cooker':
       return <Cooker riceTotal={s.riceTotal} count={s.count} bases={s.bases} />
     case 'schedule':

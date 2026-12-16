@@ -8,10 +8,15 @@ export const myCookerLinks = [
 
 export const supportsCooker = (recipe: Recipe) => recipe.foods[0] === '쌀'
 export function matchesRecipe(recipe: Recipe, term: string) {
+  const query = term.replace(/\s/g, '').toLowerCase()
   const title = [recipe.name, recipe.foods.join(''), ...recipe.allergens, recipe.topping ? '토핑 이유식' : '']
-  if (supportsCooker(recipe))
-    title.push('쌀죽 베이스', '마이아 마이쿠커 3in1 분리형 두유제조기', '마이쿠커 두유제조기', 'MYA')
-  return title.some((label) => label.replaceAll(' ', '').toLowerCase().includes(term.toLowerCase()))
+  if (supportsCooker(recipe)) {
+    title.push('쌀죽 베이스')
+    // A short food search such as 두유 should never imply that the appliance's name is an ingredient.
+    if (query.length >= 3)
+      title.push('마이아 마이쿠커 3in1 분리형 두유제조기', '마이아 마이쿠커 두유제조기', 'MYA')
+  }
+  return title.some((label) => label.replaceAll(' ', '').toLowerCase().includes(query))
 }
 export function kitchenValue(text: string) {
   if (!text.trim()) return undefined

@@ -48,6 +48,18 @@ export const kitchenSchema = z.object({
   cubeByFood: z.partialRecord(z.enum(ingredientNames), cubeWeight).optional(),
 })
 export type Kitchen = z.infer<typeof kitchenSchema>
+const cookingSchema = z.object({
+  id,
+  date,
+  version: z.string().max(32),
+  recipeId: id,
+  count: z.number().int().min(1).max(8),
+  unitGrams: kitchenNumber,
+  partGrams: z.array(kitchenNumber).min(2).max(4).optional(),
+  myCooker: z.boolean(),
+  index: z.number().int().min(0).max(20),
+})
+export type Cooking = z.infer<typeof cookingSchema>
 export const profileSchema = z.object({
   id: z.literal('home'),
   nickname: z.string().max(18),
@@ -64,6 +76,7 @@ export const profileSchema = z.object({
   uncertainReaction: z.boolean(),
   favorites: z.array(id).max(200),
   kitchen: kitchenSchema.optional(),
+  cooking: cookingSchema.optional(),
   preferToppings: z.boolean().optional(),
   prepChecklist: z
     .array(z.object({ key: z.string().max(2400), done: z.array(z.string().max(40)).max(40) }))

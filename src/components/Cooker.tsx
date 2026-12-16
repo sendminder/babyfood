@@ -297,29 +297,33 @@ export function Cooker({
   )
 }
 
-export function BaseGuide({ grams, count }: { grams: number; count: number }) {
+export function BaseGuide({ grams, count }: { grams?: number; count: number }) {
   const { profile, open } = useApp()
   const kitchen = profile.kitchen
   const memo = cookerMemo(kitchen)
-  const estimate = cookingRuns(grams, kitchen?.cookedGrams)
+  const estimate = grams ? cookingRuns(grams, kitchen?.cookedGrams) : undefined
   return (
     <div className="cooker-guide">
       <div className="icon-label">
         <CookerIcon size={20} />
-        <strong>마이아 마이쿠커 · 쌀죽 {grams} g</strong>
+        <strong>마이아 마이쿠커 · 쌀죽 {grams ?? '—'} g</strong>
       </div>
       <p>
-        완성된 쌀죽을 {count > 1 ? bowlWeight(grams, count) : '한 끼 분량만큼'} 덜어 사용해요. 투입할 쌀과
-        물은 기기 설명서 기준이에요.
+        완성된 쌀죽을 {count > 1 && grams ? bowlWeight(grams, count) : '한 끼 분량만큼'} 덜어 사용해요. 투입할
+        쌀과 물은 기기 설명서 기준이에요.
       </p>
-      {estimate && (
+      {kitchen?.cookedGrams && (
         <p>
-          지난번 완성량 {kitchen?.cookedGrams} g 기준 · {estimate.runs}회 조리 예상
+          지난번 완성량 {kitchen.cookedGrams} g 기준 · {estimate?.runs ?? '—'}회 조리 예상
         </p>
       )}
       {memo && <p>내 조리 메모 · {memo}</p>}
       {kitchen?.note && <p>{kitchen.note}</p>}
-      <button className="text-link" onClick={() => open({ type: 'cooker', riceTotal: grams, count })}>
+      <button
+        className="text-link"
+        disabled={!grams}
+        onClick={() => open({ type: 'cooker', riceTotal: grams, count })}
+      >
         기기 안내와 소분 계산 <ChevronRight size={16} />
       </button>
     </div>
@@ -340,6 +344,7 @@ export function CubeCalculator({ parts }: { parts: { name: Ingredient; grams: nu
   const cube = kitchenValue(size)
   const sizes = parts.map(({ name }) => (individual ? (kitchenValue(overrides[name] ?? '') ?? cube) : cube))
   const valid = !!cube && sizes.every((g) => !!g && g <= 999)
+  if (!parts.length) return null
   async function storeSize() {
     if (!valid) return
     try {

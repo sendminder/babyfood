@@ -33,6 +33,7 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
         known: p.known.filter((f) => !blocked.includes(f)),
         favorites: current.favorites,
         kitchen: current.kitchen,
+        cooking: current.cooking,
         preferToppings: current.preferToppings,
         prepChecklist: current.prepChecklist,
       }))
