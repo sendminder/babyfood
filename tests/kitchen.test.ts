@@ -1,106 +1,177 @@
-import {test} from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {recipes,recipeById,toppingRecipes,portions} from '../src/data/food'
-import {bowlWeight,cookingRuns,cubeLabel,divideGrams,kitchenValue,matchesRecipe,supportsCooker} from '../src/data/kitchen'
-import {initialProfile,profileSchema,type Diary} from '../src/data/model'
-import {buildDraft,checkPlan,entry,manualEntry} from '../src/data/planner'
-import {preparation,servingBreakdown} from '../src/data/preparation'
+import { recipes, recipeById, toppingRecipes, portions } from '../src/data/food'
+import {
+  bowlWeight,
+  cookingRuns,
+  cubeLabel,
+  divideGrams,
+  kitchenValue,
+  matchesRecipe,
+  supportsCooker,
+} from '../src/data/kitchen'
+import { initialProfile, profileSchema, type Diary } from '../src/data/model'
+import { buildDraft, checkPlan, entry, manualEntry } from '../src/data/planner'
+import { preparation, servingBreakdown } from '../src/data/preparation'
 
-test('MYA calculations are limited to prepared rice and integer quantities',()=>{
-  assert.deepEqual(divideGrams(500,60),{full:8,extra:20})
-  assert.deepEqual(divideGrams(35,60),{full:0,extra:35})
-  assert.deepEqual(cookingRuns(180,500),{runs:1,extra:320})
-  assert.deepEqual(cookingRuns(1000,500),{runs:2,extra:0})
-  assert.deepEqual(cookingRuns(501,500),{runs:2,extra:499})
-  assert.equal(cookingRuns(180,undefined),undefined)
-  assert.equal(cookingRuns(180,0),undefined)
-  for(const r of recipes)for(const term of ['마이쿠커','두유제조기','마이아마이쿠커','mya'])
-    assert.equal(matchesRecipe(r,term),r.foods.includes('쌀'))
-  assert.equal(kitchenValue(''),undefined)
-  assert.equal(kitchenValue('300'),300)
-  for(const x of ['0','-10','1.3','3e1','0x15','10000','쌀']) assert.ok(Number.isNaN(kitchenValue(x)))
-  for(const x of [0,-1,NaN,0.7,Infinity,undefined]){
-    assert.equal(divideGrams(x,60),undefined)
-    assert.equal(divideGrams(100,x),undefined)
+test('MYA calculations are limited to prepared rice and integer quantities', () => {
+  assert.deepEqual(divideGrams(500, 60), { full: 8, extra: 20 })
+  assert.deepEqual(divideGrams(35, 60), { full: 0, extra: 35 })
+  assert.deepEqual(cookingRuns(180, 500), { runs: 1, extra: 320 })
+  assert.deepEqual(cookingRuns(1000, 500), { runs: 2, extra: 0 })
+  assert.deepEqual(cookingRuns(501, 500), { runs: 2, extra: 499 })
+  assert.equal(cookingRuns(180, undefined), undefined)
+  assert.equal(cookingRuns(180, 0), undefined)
+  for (const r of recipes)
+    for (const term of ['마이쿠커', '두유제조기', '마이아마이쿠커', 'mya'])
+      assert.equal(matchesRecipe(r, term), r.foods.includes('쌀'))
+  assert.equal(kitchenValue(''), undefined)
+  assert.equal(kitchenValue('300'), 300)
+  for (const x of ['0', '-10', '1.3', '3e1', '0x15', '10000', '쌀']) assert.ok(Number.isNaN(kitchenValue(x)))
+  for (const x of [0, -1, NaN, 0.7, Infinity, undefined]) {
+    assert.equal(divideGrams(x, 60), undefined)
+    assert.equal(divideGrams(100, x), undefined)
   }
-  for(const r of recipes)assert.equal(supportsCooker(r),r.foods.includes('쌀'))
-  assert.equal(supportsCooker(recipeById('apple-sweetpotato')!),false)
-  assert.equal(cubeLabel(45,10),'4개 + 5 g')
-  assert.equal(cubeLabel(30,10),'3개')
-  assert.equal(cubeLabel(5,15),'5 g 따로')
-  assert.equal(bowlWeight(101,3),'33~34 g씩')
-  assert.equal(bowlWeight(180,3),'60 g씩')
+  for (const r of recipes) assert.equal(supportsCooker(r), r.foods.includes('쌀'))
+  assert.equal(supportsCooker(recipeById('apple-sweetpotato')!), false)
+  assert.equal(cubeLabel(45, 10), '4개 + 5 g')
+  assert.equal(cubeLabel(30, 10), '3개')
+  assert.equal(cubeLabel(5, 15), '5 g 따로')
+  assert.equal(bowlWeight(101, 3), '33~34 g씩')
+  assert.equal(bowlWeight(180, 3), '60 g씩')
 })
-test('topping recipes have a rice base, separate preparations and intact ingredient identities',()=>{
-  assert.equal(toppingRecipes.length,17)
-  assert.equal(new Set(recipes.map(r=>r.id)).size,recipes.length)
-  for(const r of toppingRecipes){
+test('topping recipes have a rice base, separate preparations and intact ingredient identities', () => {
+  assert.equal(toppingRecipes.length, 17)
+  assert.equal(new Set(recipes.map((r) => r.id)).size, recipes.length)
+  for (const r of toppingRecipes) {
     assert.ok(r.topping)
-    assert.equal(r.foods[0],'쌀')
-    assert.ok(r.foods.length>1&&r.foods.length<=4)
-    assert.equal(r.foods.length,new Set(r.foods).size)
-    assert.equal(r.steps.length,r.foods.length+2)
-    assert.deepEqual(portions(r,3).map(i=>i.name),r.foods)
-    assert.equal(portions(r,3)[0].grams,180)
-    if(r.foods.includes('두부'))assert.ok(r.allergens.includes('대두'))
-    if(r.foods.includes('대구'))assert.ok(r.allergens.includes('생선'))
+    assert.equal(r.foods[0], '쌀')
+    assert.ok(r.foods.length > 1 && r.foods.length <= 4)
+    assert.equal(r.foods.length, new Set(r.foods).size)
+    assert.equal(r.steps.length, r.foods.length + 2)
+    assert.deepEqual(
+      portions(r, 3).map((i) => i.name),
+      r.foods,
+    )
+    assert.equal(portions(r, 3)[0].grams, 180)
+    if (r.foods.includes('두부')) assert.ok(r.allergens.includes('대두'))
+    if (r.foods.includes('대구')) assert.ok(r.allergens.includes('생선'))
   }
 })
-test('topping preference respects single introductions, exclusions and a safe fallback',()=>{
-  const date='2026-12-16'
-  const data:Diary={meals:[],observations:[],plans:[],profile:{...initialProfile,age:'7~8개월',checked:date,
-    ready:'yes',risk:'none',known:['쌀'],preferToppings:true}}
-  const draft=buildDraft(data,date,'두부')
-  assert.equal(draft.plans[0].recipeId,'top-tofu')
-  assert.ok(draft.plans.slice(1).every(p=>p.recipeId==='single-0'))
-  data.profile.blocked=['대두']
-  assert.ok(buildDraft(data,date,'두부').problem)
-  data.profile.known.push('닭고기','애호박','소고기','두부')
-  data.profile.held=['소고기']
-  const next=buildDraft(data,date)
-  assert.equal(next.plans.length,3)
-  for(const p of next.plans){
+test('topping preference respects single introductions, exclusions and a safe fallback', () => {
+  const date = '2026-12-16'
+  const data: Diary = {
+    meals: [],
+    observations: [],
+    plans: [],
+    profile: {
+      ...initialProfile,
+      age: '7~8개월',
+      checked: date,
+      ready: 'yes',
+      risk: 'none',
+      known: ['쌀'],
+      preferToppings: true,
+    },
+  }
+  const draft = buildDraft(data, date, '두부')
+  assert.equal(draft.plans[0].recipeId, 'top-tofu')
+  assert.ok(draft.plans.slice(1).every((p) => p.recipeId === 'single-0'))
+  data.profile.blocked = ['대두']
+  assert.ok(buildDraft(data, date, '두부').problem)
+  data.profile.known.push('닭고기', '애호박', '소고기', '두부')
+  data.profile.held = ['소고기']
+  const next = buildDraft(data, date)
+  assert.equal(next.plans.length, 3)
+  for (const p of next.plans) {
     assert.ok(recipeById(p.recipeId)?.topping)
-    assert.equal(checkPlan(p,data),'')
-    assert.ok(!p.foods.some(f=>['두부','소고기'].includes(f)))
+    assert.equal(checkPlan(p, data), '')
+    assert.ok(!p.foods.some((f) => ['두부', '소고기'].includes(f)))
   }
-  assert.ok(buildDraft(data,date,undefined,0,[],false).plans.every(p=>!recipeById(p.recipeId)?.topping))
+  assert.ok(
+    buildDraft(data, date, undefined, 0, [], false).plans.every((p) => !recipeById(p.recipeId)?.topping),
+  )
 })
-test('existing profiles remain valid, invalid cooker memos are rejected',()=>{
-  assert.deepEqual(profileSchema.parse(initialProfile),initialProfile)
-  assert.ok(!profileSchema.safeParse({...initialProfile,kitchen:{myCooker:true,waterMl:-1}}).success)
-  assert.ok(!profileSchema.safeParse({...initialProfile,kitchen:{myCooker:true,cubeGrams:0}}).success)
+test('existing profiles remain valid, invalid cooker memos are rejected', () => {
+  assert.deepEqual(profileSchema.parse(initialProfile), initialProfile)
+  assert.ok(!profileSchema.safeParse({ ...initialProfile, kitchen: { myCooker: true, waterMl: -1 } }).success)
+  assert.ok(
+    !profileSchema.safeParse({ ...initialProfile, kitchen: { myCooker: true, cubeGrams: 0 } }).success,
+  )
 })
 
-test('prep totals separate rice, toppings, first exposures and ingredients for mixed dishes',()=>{
-  const date='2026-12-16'
-  const data:Diary={meals:[],observations:[],plans:[],profile:{...initialProfile,age:'7~8개월',checked:date,
-    ready:'yes',risk:'none',count:3,known:['쌀','두부','소고기','브로콜리','애호박'],preferToppings:true}}
-  const plan=(day:string,slot:number,id:string,first?:string)=>entry(day,slot,recipeById(id)!,first)
-  data.plans=[
-    plan(date,0,'top-beef-broccoli-carrot','당근'),
-    plan(date,1,'top-tofu'),
-    plan(date,2,'tofu-broccoli'),
-    {...plan('2026-12-17',0,'top-beef-zucchini'),unitGrams:40},
-    manualEntry('2026-12-17',1,'직접 쓴 메뉴',['쌀']),
-    plan('2026-12-17',2,'top-beef'),
-    plan('2026-12-18',0,'single-0'),
-    plan('2026-12-19',0,'single-0'),
+test('prep totals separate rice, toppings, first exposures and ingredients for mixed dishes', () => {
+  const date = '2026-12-16'
+  const data: Diary = {
+    meals: [],
+    observations: [],
+    plans: [],
+    profile: {
+      ...initialProfile,
+      age: '7~8개월',
+      checked: date,
+      ready: 'yes',
+      risk: 'none',
+      count: 3,
+      known: ['쌀', '두부', '소고기', '브로콜리', '애호박'],
+      preferToppings: true,
+    },
+  }
+  const plan = (day: string, slot: number, id: string, first?: string) =>
+    entry(day, slot, recipeById(id)!, first)
+  data.plans = [
+    plan(date, 0, 'top-beef-broccoli-carrot', '당근'),
+    plan(date, 1, 'top-tofu'),
+    plan(date, 2, 'tofu-broccoli'),
+    { ...plan('2026-12-17', 0, 'top-beef-zucchini'), unitGrams: 40 },
+    manualEntry('2026-12-17', 1, '직접 쓴 메뉴', ['쌀']),
+    plan('2026-12-17', 2, 'top-beef'),
+    plan('2026-12-18', 0, 'single-0'),
+    plan('2026-12-19', 0, 'single-0'),
   ]
-  data.meals=[{id:'m',planId:data.plans[5].id,recipeId:'top-beef',name:'먹은 기록',date:'2026-12-17',time:'01:00',foods:['쌀'],eaten:['쌀'],unsure:[],amount:'조금',createdAt:1,memo:''}]
-  assert.equal(preparation(data,date,1).riceTotal,180)
-  const prep=preparation(data,date)
-  assert.equal(prep.count,5)
-  assert.equal(prep.skipped,1)
-  assert.equal(prep.riceTotal,240)
-  assert.equal(servingBreakdown(prep.bases),'60 g × 3끼 · 30 g × 2끼')
-  assert.deepEqual(prep.first,['당근'])
-  assert.deepEqual(prep.toppings.map(p=>[p.name,p.grams,p.uses]),[['소고기',15,2],['브로콜리',10,1],['두부',15,1],['애호박',5,1]])
-  assert.deepEqual(prep.others.map(p=>[p.name,p.grams]),[['두부',15],['브로콜리',10]])
-  data.profile.held=['대두']
-  const safe=preparation(data,date)
-  assert.equal(safe.riceTotal,120)
-  assert.ok(!safe.others.length&&!safe.toppings.some(p=>p.name==='두부'))
-  data.profile.uncertainReaction=true
-  assert.equal(preparation(data,date).count,0)
+  data.meals = [
+    {
+      id: 'm',
+      planId: data.plans[5].id,
+      recipeId: 'top-beef',
+      name: '먹은 기록',
+      date: '2026-12-17',
+      time: '01:00',
+      foods: ['쌀'],
+      eaten: ['쌀'],
+      unsure: [],
+      amount: '조금',
+      createdAt: 1,
+      memo: '',
+    },
+  ]
+  assert.equal(preparation(data, date, 1).riceTotal, 180)
+  const prep = preparation(data, date)
+  assert.equal(prep.count, 5)
+  assert.equal(prep.skipped, 1)
+  assert.equal(prep.riceTotal, 240)
+  assert.equal(servingBreakdown(prep.bases), '60 g × 3끼 · 30 g × 2끼')
+  assert.deepEqual(prep.first, ['당근'])
+  assert.deepEqual(
+    prep.toppings.map((p) => [p.name, p.grams, p.uses]),
+    [
+      ['소고기', 15, 2],
+      ['브로콜리', 10, 1],
+      ['두부', 15, 1],
+      ['애호박', 5, 1],
+    ],
+  )
+  assert.deepEqual(
+    prep.others.map((p) => [p.name, p.grams]),
+    [
+      ['두부', 15],
+      ['브로콜리', 10],
+    ],
+  )
+  data.profile.held = ['대두']
+  const safe = preparation(data, date)
+  assert.equal(safe.riceTotal, 120)
+  assert.ok(!safe.others.length && !safe.toppings.some((p) => p.name === '두부'))
+  data.profile.uncertainReaction = true
+  assert.equal(preparation(data, date).count, 0)
 })

@@ -1,276 +1,1187 @@
-.home-layout,.calendar-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
-.journal-column,.discover,.month-panel,.day-panel,.week{min-width:0}
-.date-head{min-height:44px;gap:2px;margin-right:-8px}
-.date-title{gap:8px}
-.date-title span{color:var(--soft);font-size:1rem;font-weight:570;letter-spacing:-.04em}
-.date-title svg{color:#868c81}
-.week-grid,.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.week-grid{margin:12px -3px 22px}
-.week-grid button{
-  position:relative;min-height:68px;display:grid;align-content:center;justify-items:center;
-  gap:3px;padding-bottom:7px;border-radius:16px;color:var(--soft);font-size:.81rem;font-weight:560;
+.home-layout,
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
 }
-.week-grid button::before{content:"";position:absolute;inset:0 2px;background:transparent;border-radius:18px;z-index:-1}
-.week-grid b{font-size:1.09rem;font-weight:700;line-height:1.35}
-.week-grid button[aria-current=date]:not([aria-pressed=true])::before{background:var(--mint)}
-.week-grid button[aria-pressed=true]::before{background:var(--green);box-shadow:0 4px 9px #13533719}
-.week-grid button[aria-pressed=true],.week-grid button[aria-pressed=true] b{color:white}
-.week-grid i{position:absolute;bottom:7px;width:5px;height:5px;border-radius:50%}
-.week-grid .marked,.week-grid .now{background:#f59353}
-.week-grid .outlined{border:1.5px solid currentColor}
-.week-grid [aria-pressed=true] .marked,.week-grid [aria-pressed=true] .now{background:#ffc275}
-.journal-hero{
-  position:relative;isolation:isolate;display:flex;align-items:center;
-  min-height:clamp(186px,48vw,258px);background:#ffefcf;border-radius:26px;
-  padding:clamp(20px,6.2vw,36px);overflow:hidden;
+.journal-column,
+.discover,
+.month-panel,
+.day-panel,
+.week {
+  min-width: 0;
 }
-.hero-copy{display:flex;flex-direction:column;align-items:flex-start;gap:20px}
-.journal-hero h2{font-size:clamp(1.6rem,6.5vw,2.18rem);font-weight:810;letter-spacing:-.05em;line-height:1.27;color:#39362a}
-.journal-hero img{
-  position:absolute;right:2.5%;width:48%;max-height:94%;height:auto;z-index:-1;
-  object-fit:contain;transform:rotate(3deg) translateY(1%);
+.date-head {
+  min-height: 44px;
+  gap: 2px;
+  margin-right: -8px;
 }
-.journal-hero button{min-height:46px;border-radius:15px;font-size:.94rem;padding:11px 15px;gap:5px}
-.shortcuts{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.shortcuts button{
-  text-align:left;display:flex;gap:10px;align-items:center;justify-content:flex-start;
-  padding:15px 12px;border-radius:20px;border:1px solid var(--rule);background:#fff;box-shadow:var(--shadow)
+.date-title {
+  gap: 8px;
 }
-.shortcuts .tool-icon{background:#e7f2e4;color:var(--green);display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:14px}
-.shortcuts button:nth-child(2) .tool-icon{background:#fff1db;color:#c9652a}
-.tool-icon svg{width:22px;height:22px}
-.shortcuts strong{font-size:1rem;letter-spacing:-.03em}
-.shortcuts small{font-size:.8rem}
-.shortcuts .flex-text{gap:1px}
-.shortcuts button>svg{display:none;color:#908d81}
-.discover{display:flex;flex-direction:column;gap:22px}
-.feature-tiles,.recipe-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.recipe-tile{position:relative;min-width:0;isolation:isolate}
-.tile-body{display:flex;flex-direction:column;width:100%;align-items:start;gap:4px;text-align:left}
-.tile-body>.dish-art{width:100%;border-radius:18px;margin-bottom:6px}
-.tile-body>.dish-art>span{transition:scale .2s}
-.tile-body strong{font-size:1.02rem;font-weight:720;line-height:1.35;word-break:keep-all}
-.tile-body .subtitle{display:flex;align-items:center;flex-wrap:wrap;gap:2px 5px;font-size:.82rem;color:var(--soft);font-weight:500;overflow-wrap:anywhere}
-.tile-body .tile-time,.tile-body .tile-kind{display:inline-flex;align-items:center;gap:4px}
-.tile-body .tile-kind::before{content:'';width:3px;height:3px;border-radius:50%;background:#aaa99a;flex:none}
-@media(max-width:550px){.feature-tiles .tile-kind{display:none}}
-.favorite{position:absolute;width:44px;min-height:44px;top:4px;right:4px;color:#5c5348;isolation:isolate;flex:none}
-.favorite::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#fffefaed;box-shadow:0 1px 4px #26160a0d;z-index:-1}
-.favorite[aria-pressed=true]{color:#da603c}
-.favorite svg{stroke-width:2}
-.ingredient-banner{
-  padding:17px 19px;border-radius:21px;background:#eef4e5;gap:6px;min-height:96px;
-  justify-content:space-between;width:100%
+.date-title span {
+  color: var(--soft);
+  font-size: 1rem;
+  font-weight: 570;
+  letter-spacing: -0.04em;
 }
-.ingredient-banner strong{color:#28492f;letter-spacing:-.038em}
-.ingredient-banner .flex-text>span{font-size:.85rem;font-weight:530;color:#51664f}
-.art-row{display:flex;align-items:center;justify-content:flex-end;padding-left:9px}
-.art-row .ingredient-art{width:clamp(36px,11.5vw,54px);margin-left:-9px}
-.art-row .ingredient-art:nth-child(2){transform:translateY(-6px);z-index:1}
-.art-row .ingredient-art:nth-child(3){transform:rotate(12deg)}
-.local-note{display:flex;font-weight:500;color:var(--soft);font-size:.85rem;gap:6px;margin-top:-10px}
-.local-note span{color:var(--green);font-weight:650;text-decoration:underline;text-underline-offset:3px}
-.journal-section{margin-top:18px}
-.resume{display:flex;margin:10px 0 14px;gap:11px;background:#fdefcb;padding:13px 14px;width:100%;border-radius:16px;justify-content:flex-start;text-align:left}
-.resume span{flex:1;min-width:0}
-.resume small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.resume svg:last-child{margin-left:auto}
-.meal-card,.quick-head{display:flex;align-items:center;text-align:left;justify-content:flex-start;width:100%;gap:14px;min-width:0}
-.meal-card{padding:13px 0;border-bottom:1px solid var(--rule)}
-.meal-card:last-child{border-bottom:none}
-.meal-card>.dish-art,.meal-card>.user-photo,.meal-card>.photo-placeholder{width:68px;height:68px;border-radius:15px;flex:none}
-.meal-card>svg{color:#939388;margin-left:auto}
-.meal-card .subtle{font-size:.88rem}
-.meal-card .warn-text{font-size:.83rem}
-.empty-line{color:var(--soft);font-size:.94rem;padding:14px 0;text-align:left}
-.quick-log{display:flex;flex-direction:column}
-.quick-head>.dish-art{width:84px;border-radius:17px}
-.quick-head p{font-size:.92rem;color:var(--soft)}
-.quick-tools{display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);margin:6px 0 10px}
-.quick-log .amount-options{margin-bottom:16px}
-.quick-toppings{font-size:.91rem;margin-bottom:8px}
-.quick-toppings .chips{margin-top:9px}
-.quick-log .between.wrap{margin-top:4px;margin-bottom:-9px}
-.amounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
-.amounts button,.risk-options button{font-size:.94rem;background:white;color:#53564f;border:1px solid var(--rule);border-radius:14px;min-height:55px;padding:8px 4px;text-align:center}
-.amounts button[aria-pressed=true],.risk-options button[aria-pressed=true]{background:var(--mint);border-color:var(--leaf);color:var(--green);box-shadow:inset 0 0 0 .5px var(--leaf)}
-.amount-icon{width:16px;height:16px;display:inline-block;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px #cf7529;background:linear-gradient(to top,#fa9c39 var(--fill),#fff7e3 var(--fill))}
-.quick-log .amounts button{flex-direction:column;gap:5px;padding:9px 3px}
-.quick-log .amount-icon{width:19px;height:19px}
-.quiet-choice{min-width:48px;font-size:.88rem;font-weight:600;color:var(--soft)}
-.quiet-choice[aria-pressed=true]{color:var(--green);text-decoration:underline;text-underline-offset:3px}
-.month-grid{margin-top:20px;grid-auto-rows:auto;text-align:center;row-gap:3px}
-.calendar-switch{margin-top:12px}
-.month-album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 13px;margin-top:20px}
-.month-album button{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
-  background:white;padding:7px 7px 13px;border:1px solid var(--rule);border-radius:20px;box-shadow:var(--shadow);gap:4px}
-.month-album .user-photo,.month-album .photo-placeholder{width:100%;aspect-ratio:1;border-radius:14px;margin-bottom:6px}
-.month-album .album-stamp{position:absolute;left:14px;top:14px;background:#fffdf8f5;color:var(--green);
-  padding:4px 9px;font-weight:700;font-size:.78rem;border-radius:12px}
-.month-album .truncate,.month-album small{padding-inline:5px}
-.month-album span.truncate{font-size:.91rem;color:var(--soft);font-weight:500}
-.weekday{color:var(--soft);font-size:.86rem;font-weight:600;padding-bottom:8px}
-.month-grid button,.outside{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
-  font-size:.91rem;font-weight:600;padding:5px 1px;border-radius:15px;min-height:62px;gap:3px}
-.outside{color:#707365;font-weight:400}
-.month-grid button[aria-current=date]>span:first-child{color:#ac4d18;font-weight:800;text-decoration:underline;text-underline-offset:3px}
-.month-grid button[aria-pressed=true]{background:#e2f2e5;color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
-.month-grid button>img,.month-grid button>.photo-placeholder,.month-grid button>.dish-art,.month-grid button>.ingredient-art{
-  width:min(78%,38px);border-radius:9px;aspect-ratio:1}
-.month-grid button>.dish-art{opacity:.8;outline:1.5px dashed var(--green);outline-offset:1px}
-.month-grid button>svg{position:absolute;bottom:1px;right:1px;color:var(--green);border-radius:50%;background:#eef9da;padding:1px}
-.cal-key{display:flex;justify-content:flex-end;gap:16px;font-size:.8rem;color:var(--soft);margin-top:14px}
-.cal-key span{display:inline-flex;align-items:center;gap:5px}
-.cal-key svg{color:var(--green)}
-.cal-key i{width:14px;height:14px;border:1.5px dashed var(--green);border-radius:5px}
-.day-panel .journal-section{border-top:1px solid var(--rule);padding-top:14px;margin:0}
-.day-panel .section-title{margin-bottom:0}
-.plan-intro{
-  display:flex;flex-direction:column;align-items:center;gap:16px;
-  background:#f4f4df;border-radius:26px;padding:30px 12px;text-align:center;
+.date-title svg {
+  color: #868c81;
 }
-.intro-art{display:flex;align-items:end;gap:2px}
-.intro-art .ingredient-art{width:68px}
-.intro-art .ingredient-art:nth-child(2){margin:0 -12px 10px;z-index:1}
-.plan-intro h2{font-size:1.5rem}
-.plan-intro p{color:var(--soft);font-size:1rem;line-height:1.55;margin-top:-8px}
-.plan-settings{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:12px;color:var(--soft);font-size:.95rem}
-.plan-days{margin:24px -10px 14px 0}
-.plan-board{display:grid;gap:15px}
-.plan-day{padding:18px}
-.plan-day h3{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.plan-day>.text-link{margin-bottom:-8px}
-.search-box{display:flex;align-items:center;border:1px solid var(--rule);background:white;color:var(--soft);border-radius:16px;padding:0 7px 0 16px;gap:10px}
-.search-box input{padding:12px 0;color:var(--ink);border:none;border-radius:0;min-height:52px;background:transparent}
-.search-box input:focus{outline:none;box-shadow:none}
-.search-box:focus-within{outline:2px solid var(--green)}
-input[type=search]::-webkit-search-cancel-button{display:none}
-.recipe-methods{margin:12px 0}
-.cooker-banner,.cooker-intro{display:flex;align-items:center;gap:13px;background:#e9f3e6;border-radius:19px;color:var(--green);padding:14px;width:100%}
-.cooker-banner .tool-icon,.cooker-intro .ingredient-art{width:43px;height:43px;flex:none}
-.cooker-banner .tool-icon{display:grid;place-items:center;background:#fffdf6;border-radius:14px}
-.cooker-banner .flex-text,.cooker-intro .flex-text{gap:2px}
-.cooker-banner small,.cooker-intro small{color:#425e47}
-.cooker-banner strong,.cooker-intro h3{color:var(--green)}
-.prep-banner{margin-bottom:14px}
-.filters{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin-top:13px}
-.recipes-page .filters select{padding:9px 8px;width:auto;font-size:1rem;border-radius:12px;min-height:44px}
-.filters button{font-size:.9rem;color:var(--soft)}
-.filters button svg{color:transparent;border:1px solid #aaa99f;width:19px;height:19px;border-radius:6px}
-.filters button[aria-pressed=true]{color:var(--green)}
-.filters button[aria-pressed=true] svg{background:var(--green);color:white;border-color:var(--green)}
-.recipe-caption{color:var(--soft);font-size:.9rem;margin-bottom:8px}
-.recipe-caption .text-link{font-size:.88rem}
-.recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
-.empty-state{margin:36px auto;display:flex;flex-direction:column;gap:20px;align-items:center;text-align:center}
-.empty-state>svg{color:var(--green);width:46px;height:46px}
-@media(min-width:460px){
-  .shortcuts button>svg{display:block}
-  .shortcuts button{padding:18px 16px;gap:14px}
-  .ingredient-banner{padding:22px 24px}
-  .month-grid button,.outside{min-height:78px;font-size:1rem}
-  .amounts{gap:10px}
-  .day-panel{min-width:0}
+.week-grid,
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
-@media(min-width:600px){
-  .home-layout,.calendar-layout,.planner-page{max-width:680px;margin:0 auto}
-  .recipe-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:27px 20px}
-  .journal-hero{min-height:264px;padding:38px}
-  .week-grid button{min-height:78px;font-size:.91rem}
-  .week-grid button::before{inset:0 7%}
-  .week-grid b{font-size:1.2rem}
-  .week-grid i{bottom:9px}
-  .week-grid{margin:16px -5px 24px}
-  .shortcuts strong{font-size:1.12rem}
-  .shortcuts small{font-size:.91rem}
-  .shortcuts .tool-icon{width:46px;height:46px}
-  .shortcuts{gap:18px;margin-top:20px}
-  .journal-hero h2{font-size:2.25rem}
-  .hero-copy{gap:26px}
-  .journal-hero button{font-size:1.04rem;min-height:50px;padding:13px 21px}
+.week-grid {
+  margin: 12px -3px 22px;
 }
-@media(min-width:920px){
-  .home-layout,.calendar-layout,.planner-page{max-width:none}
-  .home-layout,.calendar-layout{align-items:start;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:clamp(38px,5vw,68px)}
-  .calendar-layout .month-panel{padding:20px 24px;background:white;box-shadow:var(--shadow);border:1px solid var(--rule);border-radius:24px}
-  .calendar-layout .day-panel .journal-section{border:0;padding-top:10px}
-  .discover{gap:24px}
-  .featured .section-title{margin:0 0 16px}
-  .feature-tiles{grid-template-columns:1fr;gap:0}
-  .recipe-tile .tile-body{gap:6px}
-  .feature-tiles .tile-body{display:grid;grid-template-columns:98px 1fr;grid-template-rows:1fr 1fr;gap:6px 20px;min-height:125px;padding:13px 42px 13px 0;border-bottom:1px solid var(--rule)}
-  .feature-tiles .tile-body .dish-art{grid-row:1/3;margin:0}
-  .feature-tiles .tile-body strong{align-self:end;font-size:1.12rem}
-  .feature-tiles .tile-body .subtitle{font-size:.9rem}
-  .feature-tiles .recipe-tile:first-child .tile-body{padding-top:0;min-height:112px}
-  .feature-tiles .recipe-tile:last-child .tile-body{border-bottom:0}
-  .feature-tiles .favorite{top:calc(50% - 22px);right:0}
-  .feature-tiles .recipe-tile:first-child .favorite{top:calc(50% - 28px)}
-  .feature-tiles .favorite::before{border:1px solid var(--rule);inset:2px}
-  .ingredient-banner{min-height:110px}
-  .recipe-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 22px}
-  .plan-board{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .plan-intro{min-height:240px}
-  .plan-day{padding:19px}
-  .plan-day .meal-card{gap:11px}
-  .plan-day .dish-art,.plan-day .user-photo{width:55px;height:55px}
-  .planner-page .page-head,.recipes-page .page-head{margin-bottom:26px}
-  .month-grid button,.outside{min-height:86px}
-  .month-grid button>img,.month-grid button>.photo-placeholder,.month-grid button>.dish-art,.month-grid button>.ingredient-art{width:min(76%,49px)}
+.week-grid button {
+  position: relative;
+  min-height: 68px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding-bottom: 7px;
+  border-radius: 16px;
+  color: var(--soft);
+  font-size: 0.81rem;
+  font-weight: 560;
 }
-@media(max-width:520px){
-  .feature-tiles{gap:10px}
-  .feature-tiles .tile-body strong{font-size:.935rem}
-  .feature-tiles .tile-body .subtitle{font-size:.77rem;gap:3px}
-  .feature-tiles .dish-art{border-radius:15px}
-  .feature-tiles .favorite{right:0;top:0}
-  .feature-tiles .favorite::before{inset:7px}
-  .feature-tiles .favorite svg{width:16px}
+.week-grid button::before {
+  content: '';
+  position: absolute;
+  inset: 0 2px;
+  background: transparent;
+  border-radius: 18px;
+  z-index: -1;
 }
-@media(max-width:380px){
-  .week-grid,.month-grid{margin-inline:calc(5px - var(--gutter))}
-  .date-title{gap:5px}
-  .date-title svg{display:none}
-  .date-head .inline{gap:0}
-  .shortcuts{gap:8px}
-  .shortcuts button{padding:14px 9px;gap:7px}
-  .shortcuts .tool-icon{width:33px;height:36px}
-  .shortcuts small{font-size:.78rem}
-  .ingredient-banner{padding:15px 13px}
-  .amounts button{flex-direction:column;font-size:.86rem;gap:4px}
-  .feature-tiles .tile-body .subtitle{flex-wrap:wrap}
+.week-grid b {
+  font-size: 1.09rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
-@media(max-width:350px){
-  .date-title span{font-size:.84rem}
-  .journal-hero{padding:18px 14px;min-height:170px;border-radius:21px}
-  .journal-hero h2{font-size:1.4rem}
-  .journal-hero button{font-size:.875rem;padding:10px 12px}
-  .journal-hero img{width:47%;right:1.6%}
-  .week-grid{margin-top:9px;margin-bottom:16px}
-  .week-grid button{min-height:61px}
-  .feature-tiles .tile-body strong{font-size:.845rem}
-  .art-row .ingredient-art:nth-child(3){display:none}
-  .shortcuts strong{font-size:.95rem}
-  .food-history small{font-size:.75rem}
+.week-grid button[aria-current='date']:not([aria-pressed='true'])::before {
+  background: var(--mint);
+}
+.week-grid button[aria-pressed='true']::before {
+  background: var(--green);
+  box-shadow: 0 4px 9px #13533719;
+}
+.week-grid button[aria-pressed='true'],
+.week-grid button[aria-pressed='true'] b {
+  color: white;
+}
+.week-grid i {
+  position: absolute;
+  bottom: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.week-grid .marked,
+.week-grid .now {
+  background: #f59353;
+}
+.week-grid .outlined {
+  border: 1.5px solid currentColor;
+}
+.week-grid [aria-pressed='true'] .marked,
+.week-grid [aria-pressed='true'] .now {
+  background: #ffc275;
+}
+.journal-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(186px, 48vw, 258px);
+  background: #ffefcf;
+  border-radius: 26px;
+  padding: clamp(20px, 6.2vw, 36px);
+  overflow: hidden;
+}
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+.journal-hero h2 {
+  font-size: clamp(1.6rem, 6.5vw, 2.18rem);
+  font-weight: 810;
+  letter-spacing: -0.05em;
+  line-height: 1.27;
+  color: #39362a;
+}
+.journal-hero img {
+  position: absolute;
+  right: 2.5%;
+  width: 48%;
+  max-height: 94%;
+  height: auto;
+  z-index: -1;
+  object-fit: contain;
+  transform: rotate(3deg) translateY(1%);
+}
+.journal-hero button {
+  min-height: 46px;
+  border-radius: 15px;
+  font-size: 0.94rem;
+  padding: 11px 15px;
+  gap: 5px;
+}
+.shortcuts {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.shortcuts button {
+  text-align: left;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 15px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--rule);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.shortcuts .tool-icon {
+  background: #e7f2e4;
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 14px;
+}
+.shortcuts button:nth-child(2) .tool-icon {
+  background: #fff1db;
+  color: #c9652a;
+}
+.tool-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.shortcuts strong {
+  font-size: 1rem;
+  letter-spacing: -0.03em;
+}
+.shortcuts small {
+  font-size: 0.8rem;
+}
+.shortcuts .flex-text {
+  gap: 1px;
+}
+.shortcuts button > svg {
+  display: none;
+  color: #908d81;
+}
+.discover {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.feature-tiles,
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.recipe-tile {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+.tile-body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: start;
+  gap: 4px;
+  text-align: left;
+}
+.tile-body > .dish-art {
+  width: 100%;
+  border-radius: 18px;
+  margin-bottom: 6px;
+}
+.tile-body > .dish-art > span {
+  transition: scale 0.2s;
+}
+.tile-body strong {
+  font-size: 1.02rem;
+  font-weight: 720;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+.tile-body .subtitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  font-size: 0.82rem;
+  color: var(--soft);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tile-body .tile-time,
+.tile-body .tile-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tile-body .tile-kind::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #aaa99a;
+  flex: none;
+}
+@media (max-width: 550px) {
+  .feature-tiles .tile-kind {
+    display: none;
+  }
+}
+.favorite {
+  position: absolute;
+  width: 44px;
+  min-height: 44px;
+  top: 4px;
+  right: 4px;
+  color: #5c5348;
+  isolation: isolate;
+  flex: none;
+}
+.favorite::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #fffefaed;
+  box-shadow: 0 1px 4px #26160a0d;
+  z-index: -1;
+}
+.favorite[aria-pressed='true'] {
+  color: #da603c;
+}
+.favorite svg {
+  stroke-width: 2;
+}
+.ingredient-banner {
+  padding: 17px 19px;
+  border-radius: 21px;
+  background: #eef4e5;
+  gap: 6px;
+  min-height: 96px;
+  justify-content: space-between;
+  width: 100%;
+}
+.ingredient-banner strong {
+  color: #28492f;
+  letter-spacing: -0.038em;
+}
+.ingredient-banner .flex-text > span {
+  font-size: 0.85rem;
+  font-weight: 530;
+  color: #51664f;
+}
+.art-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-left: 9px;
+}
+.art-row .ingredient-art {
+  width: clamp(36px, 11.5vw, 54px);
+  margin-left: -9px;
+}
+.art-row .ingredient-art:nth-child(2) {
+  transform: translateY(-6px);
+  z-index: 1;
+}
+.art-row .ingredient-art:nth-child(3) {
+  transform: rotate(12deg);
+}
+.local-note {
+  display: flex;
+  font-weight: 500;
+  color: var(--soft);
+  font-size: 0.85rem;
+  gap: 6px;
+  margin-top: -10px;
+}
+.local-note span {
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.journal-section {
+  margin-top: 18px;
+}
+.resume {
+  display: flex;
+  margin: 10px 0 14px;
+  gap: 11px;
+  background: #fdefcb;
+  padding: 13px 14px;
+  width: 100%;
+  border-radius: 16px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.resume span {
+  flex: 1;
+  min-width: 0;
+}
+.resume small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.resume svg:last-child {
+  margin-left: auto;
+}
+.meal-card,
+.quick-head {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  gap: 14px;
+  min-width: 0;
+}
+.meal-card {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.meal-card:last-child {
+  border-bottom: none;
+}
+.meal-card > .dish-art,
+.meal-card > .user-photo,
+.meal-card > .photo-placeholder {
+  width: 68px;
+  height: 68px;
+  border-radius: 15px;
+  flex: none;
+}
+.meal-card > svg {
+  color: #939388;
+  margin-left: auto;
+}
+.meal-card .subtle {
+  font-size: 0.88rem;
+}
+.meal-card .warn-text {
+  font-size: 0.83rem;
+}
+.empty-line {
+  color: var(--soft);
+  font-size: 0.94rem;
+  padding: 14px 0;
+  text-align: left;
+}
+.quick-log {
+  display: flex;
+  flex-direction: column;
+}
+.quick-head > .dish-art {
+  width: 84px;
+  border-radius: 17px;
+}
+.quick-head p {
+  font-size: 0.92rem;
+  color: var(--soft);
+}
+.quick-tools {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+  margin: 6px 0 10px;
+}
+.quick-log .amount-options {
+  margin-bottom: 16px;
+}
+.quick-toppings {
+  font-size: 0.91rem;
+  margin-bottom: 8px;
+}
+.quick-toppings .chips {
+  margin-top: 9px;
+}
+.quick-log .between.wrap {
+  margin-top: 4px;
+  margin-bottom: -9px;
+}
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+.amounts button,
+.risk-options button {
+  font-size: 0.94rem;
+  background: white;
+  color: #53564f;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  min-height: 55px;
+  padding: 8px 4px;
+  text-align: center;
+}
+.amounts button[aria-pressed='true'],
+.risk-options button[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--leaf);
+  color: var(--green);
+  box-shadow: inset 0 0 0 0.5px var(--leaf);
+}
+.amount-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #cf7529;
+  background: linear-gradient(to top, #fa9c39 var(--fill), #fff7e3 var(--fill));
+}
+.quick-log .amounts button {
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 3px;
+}
+.quick-log .amount-icon {
+  width: 19px;
+  height: 19px;
+}
+.quiet-choice {
+  min-width: 48px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+.quiet-choice[aria-pressed='true'] {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.month-grid {
+  margin-top: 20px;
+  grid-auto-rows: auto;
+  text-align: center;
+  row-gap: 3px;
+}
+.calendar-switch {
+  margin-top: 12px;
+}
+.month-album {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 13px;
+  margin-top: 20px;
+}
+.month-album button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  background: white;
+  padding: 7px 7px 13px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  gap: 4px;
+}
+.month-album .user-photo,
+.month-album .photo-placeholder {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  margin-bottom: 6px;
+}
+.month-album .album-stamp {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  background: #fffdf8f5;
+  color: var(--green);
+  padding: 4px 9px;
+  font-weight: 700;
+  font-size: 0.78rem;
+  border-radius: 12px;
+}
+.month-album .truncate,
+.month-album small {
+  padding-inline: 5px;
+}
+.month-album span.truncate {
+  font-size: 0.91rem;
+  color: var(--soft);
+  font-weight: 500;
+}
+.weekday {
+  color: var(--soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding-bottom: 8px;
+}
+.month-grid button,
+.outside {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 0.91rem;
+  font-weight: 600;
+  padding: 5px 1px;
+  border-radius: 15px;
+  min-height: 62px;
+  gap: 3px;
+}
+.outside {
+  color: #707365;
+  font-weight: 400;
+}
+.month-grid button[aria-current='date'] > span:first-child {
+  color: #ac4d18;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.month-grid button[aria-pressed='true'] {
+  background: #e2f2e5;
+  color: var(--green);
+  box-shadow: inset 0 0 0 1.5px var(--green);
+}
+.month-grid button > img,
+.month-grid button > .photo-placeholder,
+.month-grid button > .dish-art,
+.month-grid button > .ingredient-art {
+  width: min(78%, 38px);
+  border-radius: 9px;
+  aspect-ratio: 1;
+}
+.month-grid button > .dish-art {
+  opacity: 0.8;
+  outline: 1.5px dashed var(--green);
+  outline-offset: 1px;
+}
+.month-grid button > svg {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  color: var(--green);
+  border-radius: 50%;
+  background: #eef9da;
+  padding: 1px;
+}
+.cal-key {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  font-size: 0.8rem;
+  color: var(--soft);
+  margin-top: 14px;
+}
+.cal-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cal-key svg {
+  color: var(--green);
+}
+.cal-key i {
+  width: 14px;
+  height: 14px;
+  border: 1.5px dashed var(--green);
+  border-radius: 5px;
+}
+.day-panel .journal-section {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  margin: 0;
+}
+.day-panel .section-title {
+  margin-bottom: 0;
+}
+.plan-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  background: #f4f4df;
+  border-radius: 26px;
+  padding: 30px 12px;
+  text-align: center;
+}
+.intro-art {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.intro-art .ingredient-art {
+  width: 68px;
+}
+.intro-art .ingredient-art:nth-child(2) {
+  margin: 0 -12px 10px;
+  z-index: 1;
+}
+.plan-intro h2 {
+  font-size: 1.5rem;
+}
+.plan-intro p {
+  color: var(--soft);
+  font-size: 1rem;
+  line-height: 1.55;
+  margin-top: -8px;
+}
+.plan-settings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 12px;
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+.plan-days {
+  margin: 24px -10px 14px 0;
+}
+.plan-board {
+  display: grid;
+  gap: 15px;
+}
+.plan-day {
+  padding: 18px;
+}
+.plan-day h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.plan-day > .text-link {
+  margin-bottom: -8px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--rule);
+  background: white;
+  color: var(--soft);
+  border-radius: 16px;
+  padding: 0 7px 0 16px;
+  gap: 10px;
+}
+.search-box input {
+  padding: 12px 0;
+  color: var(--ink);
+  border: none;
+  border-radius: 0;
+  min-height: 52px;
+  background: transparent;
+}
+.search-box input:focus {
+  outline: none;
+  box-shadow: none;
+}
+.search-box:focus-within {
+  outline: 2px solid var(--green);
+}
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+.recipe-methods {
+  margin: 12px 0;
+}
+.cooker-banner,
+.cooker-intro {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: #e9f3e6;
+  border-radius: 19px;
+  color: var(--green);
+  padding: 14px;
+  width: 100%;
+}
+.cooker-banner .tool-icon,
+.cooker-intro .ingredient-art {
+  width: 43px;
+  height: 43px;
+  flex: none;
+}
+.cooker-banner .tool-icon {
+  display: grid;
+  place-items: center;
+  background: #fffdf6;
+  border-radius: 14px;
+}
+.cooker-banner .flex-text,
+.cooker-intro .flex-text {
+  gap: 2px;
+}
+.cooker-banner small,
+.cooker-intro small {
+  color: #425e47;
+}
+.cooker-banner strong,
+.cooker-intro h3 {
+  color: var(--green);
+}
+.prep-banner {
+  margin-bottom: 14px;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+.recipes-page .filters select {
+  padding: 9px 8px;
+  width: auto;
+  font-size: 1rem;
+  border-radius: 12px;
+  min-height: 44px;
+}
+.filters button {
+  font-size: 0.9rem;
+  color: var(--soft);
+}
+.filters button svg {
+  color: transparent;
+  border: 1px solid #aaa99f;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+}
+.filters button[aria-pressed='true'] {
+  color: var(--green);
+}
+.filters button[aria-pressed='true'] svg {
+  background: var(--green);
+  color: white;
+  border-color: var(--green);
+}
+.recipe-caption {
+  color: var(--soft);
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+.recipe-caption .text-link {
+  font-size: 0.88rem;
+}
+.recipe-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 14px;
+}
+.empty-state {
+  margin: 36px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  text-align: center;
+}
+.empty-state > svg {
+  color: var(--green);
+  width: 46px;
+  height: 46px;
+}
+@media (min-width: 460px) {
+  .shortcuts button > svg {
+    display: block;
+  }
+  .shortcuts button {
+    padding: 18px 16px;
+    gap: 14px;
+  }
+  .ingredient-banner {
+    padding: 22px 24px;
+  }
+  .month-grid button,
+  .outside {
+    min-height: 78px;
+    font-size: 1rem;
+  }
+  .amounts {
+    gap: 10px;
+  }
+  .day-panel {
+    min-width: 0;
+  }
+}
+@media (min-width: 600px) {
+  .home-layout,
+  .calendar-layout,
+  .planner-page {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+  .recipe-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 27px 20px;
+  }
+  .journal-hero {
+    min-height: 264px;
+    padding: 38px;
+  }
+  .week-grid button {
+    min-height: 78px;
+    font-size: 0.91rem;
+  }
+  .week-grid button::before {
+    inset: 0 7%;
+  }
+  .week-grid b {
+    font-size: 1.2rem;
+  }
+  .week-grid i {
+    bottom: 9px;
+  }
+  .week-grid {
+    margin: 16px -5px 24px;
+  }
+  .shortcuts strong {
+    font-size: 1.12rem;
+  }
+  .shortcuts small {
+    font-size: 0.91rem;
+  }
+  .shortcuts .tool-icon {
+    width: 46px;
+    height: 46px;
+  }
+  .shortcuts {
+    gap: 18px;
+    margin-top: 20px;
+  }
+  .journal-hero h2 {
+    font-size: 2.25rem;
+  }
+  .hero-copy {
+    gap: 26px;
+  }
+  .journal-hero button {
+    font-size: 1.04rem;
+    min-height: 50px;
+    padding: 13px 21px;
+  }
+}
+@media (min-width: 920px) {
+  .home-layout,
+  .calendar-layout,
+  .planner-page {
+    max-width: none;
+  }
+  .home-layout,
+  .calendar-layout {
+    align-items: start;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+    gap: clamp(38px, 5vw, 68px);
+  }
+  .calendar-layout .month-panel {
+    padding: 20px 24px;
+    background: white;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--rule);
+    border-radius: 24px;
+  }
+  .calendar-layout .day-panel .journal-section {
+    border: 0;
+    padding-top: 10px;
+  }
+  .discover {
+    gap: 24px;
+  }
+  .featured .section-title {
+    margin: 0 0 16px;
+  }
+  .feature-tiles {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .recipe-tile .tile-body {
+    gap: 6px;
+  }
+  .feature-tiles .tile-body {
+    display: grid;
+    grid-template-columns: 98px 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px 20px;
+    min-height: 125px;
+    padding: 13px 42px 13px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .feature-tiles .tile-body .dish-art {
+    grid-row: 1/3;
+    margin: 0;
+  }
+  .feature-tiles .tile-body strong {
+    align-self: end;
+    font-size: 1.12rem;
+  }
+  .feature-tiles .tile-body .subtitle {
+    font-size: 0.9rem;
+  }
+  .feature-tiles .recipe-tile:first-child .tile-body {
+    padding-top: 0;
+    min-height: 112px;
+  }
+  .feature-tiles .recipe-tile:last-child .tile-body {
+    border-bottom: 0;
+  }
+  .feature-tiles .favorite {
+    top: calc(50% - 22px);
+    right: 0;
+  }
+  .feature-tiles .recipe-tile:first-child .favorite {
+    top: calc(50% - 28px);
+  }
+  .feature-tiles .favorite::before {
+    border: 1px solid var(--rule);
+    inset: 2px;
+  }
+  .ingredient-banner {
+    min-height: 110px;
+  }
+  .recipe-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 30px 22px;
+  }
+  .plan-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .plan-intro {
+    min-height: 240px;
+  }
+  .plan-day {
+    padding: 19px;
+  }
+  .plan-day .meal-card {
+    gap: 11px;
+  }
+  .plan-day .dish-art,
+  .plan-day .user-photo {
+    width: 55px;
+    height: 55px;
+  }
+  .planner-page .page-head,
+  .recipes-page .page-head {
+    margin-bottom: 26px;
+  }
+  .month-grid button,
+  .outside {
+    min-height: 86px;
+  }
+  .month-grid button > img,
+  .month-grid button > .photo-placeholder,
+  .month-grid button > .dish-art,
+  .month-grid button > .ingredient-art {
+    width: min(76%, 49px);
+  }
+}
+@media (max-width: 520px) {
+  .feature-tiles {
+    gap: 10px;
+  }
+  .feature-tiles .tile-body strong {
+    font-size: 0.935rem;
+  }
+  .feature-tiles .tile-body .subtitle {
+    font-size: 0.77rem;
+    gap: 3px;
+  }
+  .feature-tiles .dish-art {
+    border-radius: 15px;
+  }
+  .feature-tiles .favorite {
+    right: 0;
+    top: 0;
+  }
+  .feature-tiles .favorite::before {
+    inset: 7px;
+  }
+  .feature-tiles .favorite svg {
+    width: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .week-grid,
+  .month-grid {
+    margin-inline: calc(5px - var(--gutter));
+  }
+  .date-title {
+    gap: 5px;
+  }
+  .date-title svg {
+    display: none;
+  }
+  .date-head .inline {
+    gap: 0;
+  }
+  .shortcuts {
+    gap: 8px;
+  }
+  .shortcuts button {
+    padding: 14px 9px;
+    gap: 7px;
+  }
+  .shortcuts .tool-icon {
+    width: 33px;
+    height: 36px;
+  }
+  .shortcuts small {
+    font-size: 0.78rem;
+  }
+  .ingredient-banner {
+    padding: 15px 13px;
+  }
+  .amounts button {
+    flex-direction: column;
+    font-size: 0.86rem;
+    gap: 4px;
+  }
+  .feature-tiles .tile-body .subtitle {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 350px) {
+  .date-title span {
+    font-size: 0.84rem;
+  }
+  .journal-hero {
+    padding: 18px 14px;
+    min-height: 170px;
+    border-radius: 21px;
+  }
+  .journal-hero h2 {
+    font-size: 1.4rem;
+  }
+  .journal-hero button {
+    font-size: 0.875rem;
+    padding: 10px 12px;
+  }
+  .journal-hero img {
+    width: 47%;
+    right: 1.6%;
+  }
+  .week-grid {
+    margin-top: 9px;
+    margin-bottom: 16px;
+  }
+  .week-grid button {
+    min-height: 61px;
+  }
+  .feature-tiles .tile-body strong {
+    font-size: 0.845rem;
+  }
+  .art-row .ingredient-art:nth-child(3) {
+    display: none;
+  }
+  .shortcuts strong {
+    font-size: 0.95rem;
+  }
+  .food-history small {
+    font-size: 0.75rem;
+  }
 }
 /* Rem-based queries respond to larger type even when the viewport does not change. */
-.journal-column,.month-panel,.discover,.recipes-page,.planner-page{container-type:inline-size}
+.journal-column,
+.month-panel,
+.discover,
+.recipes-page,
+.planner-page {
+  container-type: inline-size;
+}
 @container (max-width:17rem) {
-  .journal-hero{flex-direction:column-reverse;align-items:center;gap:10px;text-align:center}
-  .journal-hero img{position:static;width:42%;max-height:none;transform:none}
-  .hero-copy{align-items:center;gap:15px}
-  .hero-copy h2{font-size:1.42rem}
-  .date-head,.plan-days{flex-wrap:wrap;margin-right:0}
-  .date-head .inline,.plan-days .inline{margin-left:auto}
-  .date-head h1{font-size:1.36rem}
-  .date-title span{font-size:.9rem}
-  .date-title svg,.art-row{display:none}
-  .week-grid,.month-grid{margin-inline:calc(6px - var(--gutter))}
-  .week-grid button{padding-bottom:10px}
-  .week-grid b{font-size:.96rem}
-  .shortcuts,.recipe-grid,.feature-tiles,.month-album{grid-template-columns:minmax(0,1fr)}
-  .section-title,.local-note,.quick-tools,.plan-settings,.plan-day h3{flex-wrap:wrap}
-  .quick-log .amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .feature-tiles .dish-art,.recipe-grid .dish-art{max-height:220px}
-  .feature-tiles .tile-body .subtitle,.recipe-grid .tile-body .subtitle{flex-wrap:wrap}
+  .journal-hero {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+  .journal-hero img {
+    position: static;
+    width: 42%;
+    max-height: none;
+    transform: none;
+  }
+  .hero-copy {
+    align-items: center;
+    gap: 15px;
+  }
+  .hero-copy h2 {
+    font-size: 1.42rem;
+  }
+  .date-head,
+  .plan-days {
+    flex-wrap: wrap;
+    margin-right: 0;
+  }
+  .date-head .inline,
+  .plan-days .inline {
+    margin-left: auto;
+  }
+  .date-head h1 {
+    font-size: 1.36rem;
+  }
+  .date-title span {
+    font-size: 0.9rem;
+  }
+  .date-title svg,
+  .art-row {
+    display: none;
+  }
+  .week-grid,
+  .month-grid {
+    margin-inline: calc(6px - var(--gutter));
+  }
+  .week-grid button {
+    padding-bottom: 10px;
+  }
+  .week-grid b {
+    font-size: 0.96rem;
+  }
+  .shortcuts,
+  .recipe-grid,
+  .feature-tiles,
+  .month-album {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .section-title,
+  .local-note,
+  .quick-tools,
+  .plan-settings,
+  .plan-day h3 {
+    flex-wrap: wrap;
+  }
+  .quick-log .amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .feature-tiles .dish-art,
+  .recipe-grid .dish-art {
+    max-height: 220px;
+  }
+  .feature-tiles .tile-body .subtitle,
+  .recipe-grid .tile-body .subtitle {
+    flex-wrap: wrap;
+  }
 }

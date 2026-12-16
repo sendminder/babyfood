@@ -5,4 +5,4 @@ import './base.css'
 import './pages.css'
 import './sheets.css'
 
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<App />)

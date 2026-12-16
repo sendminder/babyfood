@@ -1,176 +1,287 @@
 import { addDays } from './dates'
-import { canonical, conflicts, expandedFoods, ingredientNames, portions, recipeById, recipes, type Recipe } from './food'
+import {
+  canonical,
+  conflicts,
+  expandedFoods,
+  ingredientNames,
+  portions,
+  recipeById,
+  recipes,
+  type Recipe,
+} from './food'
 import { isEaten, planKey, unique, type Diary, type Meal, type Plan, type Profile } from './model'
 
-export function firstMeals(meals:Meal[]) {
-  const map = new Map<string,Meal>()
-  for(const m of meals) {
+export function firstMeals(meals: Meal[]) {
+  const map = new Map<string, Meal>()
+  for (const m of meals) {
     if (!isEaten(m)) continue
     for (const food of m.eaten) {
-      const prior=map.get(food)
-      if (!prior || (m.date+m.time)<(prior.date+prior.time)) map.set(food,m)
+      const prior = map.get(food)
+      if (!prior || m.date + m.time < prior.date + prior.time) map.set(food, m)
     }
   }
   return map
 }
 // Group only explicitly selected ingredients. Titles and photographs do not establish exposure.
-export function allergenHistory(d:Diary) {
-  const groups=['달걀','대두','우유','밀','땅콩','견과류','참깨','생선','새우','게','조개류']
-  const first=firstMeals(d.meals)
-  const known=expandedFoods(d.profile.known)
-  const held=expandedFoods(d.profile.held)
-  const blocked=expandedFoods(d.profile.blocked)
-  const pending=expandedFoods(pendingFoods(d))
-  return groups.map(name=>{
-    const match=[...first.entries()].filter(([food])=>expandedFoods([food]).includes(name))
-      .sort(([,a],[,b])=>(a.date+a.time).localeCompare(b.date+b.time))[0]
-    const [food,meal]=match??[]
-    const status=held.includes(name)?'상담 전 보류':blocked.includes(name)?'식단 제외':
-      pending.includes(name)?(meal?'관찰 중':'섭취 미확인'):meal?'먹은 기록 있음':
-      known.includes(name)?'이전에 먹어봄':'섭취 기록 없음'
-    return {name,food,meal,status}
+export function allergenHistory(d: Diary) {
+  const groups = ['달걀', '대두', '우유', '밀', '땅콩', '견과류', '참깨', '생선', '새우', '게', '조개류']
+  const first = firstMeals(d.meals)
+  const known = expandedFoods(d.profile.known)
+  const held = expandedFoods(d.profile.held)
+  const blocked = expandedFoods(d.profile.blocked)
+  const pending = expandedFoods(pendingFoods(d))
+  return groups.map((name) => {
+    const match = [...first.entries()]
+      .filter(([food]) => expandedFoods([food]).includes(name))
+      .sort(([, a], [, b]) => (a.date + a.time).localeCompare(b.date + b.time))[0]
+    const [food, meal] = match ?? []
+    const status = held.includes(name)
+      ? '상담 전 보류'
+      : blocked.includes(name)
+        ? '식단 제외'
+        : pending.includes(name)
+          ? meal
+            ? '관찰 중'
+            : '섭취 미확인'
+          : meal
+            ? '먹은 기록 있음'
+            : known.includes(name)
+              ? '이전에 먹어봄'
+              : '섭취 기록 없음'
+    return { name, food, meal, status }
   })
 }
-export function eligibility(p:Profile) {
-  if (!p.checked || p.age==='모름') return '월령과 이유식 준비 상태를 먼저 확인해 주세요.'
-  if (p.age==='6개월 미만'||p.age==='12개월 이상') return '식단 초안은 준비가 된 생후 6~11개월 아기를 위한 예시예요.'
-  if (p.ready!=='yes') return '목 가누기, 지지받아 앉기, 삼키기 등 준비 신호를 먼저 확인해 주세요.'
-  if (p.risk!=='none') return '이전 반응이나 개별 진료가 필요하면 의료진과 먼저 상의해 주세요.'
+export function eligibility(p: Profile) {
+  if (!p.checked || p.age === '모름') return '월령과 이유식 준비 상태를 먼저 확인해 주세요.'
+  if (p.age === '6개월 미만' || p.age === '12개월 이상')
+    return '식단 초안은 준비가 된 생후 6~11개월 아기를 위한 예시예요.'
+  if (p.ready !== 'yes') return '목 가누기, 지지받아 앉기, 삼키기 등 준비 신호를 먼저 확인해 주세요.'
+  if (p.risk !== 'none') return '이전 반응이나 개별 진료가 필요하면 의료진과 먼저 상의해 주세요.'
   if (p.uncertainReaction) return '원인이 불확실한 반응이 있어요. 상담 후 추천 설정을 확인해 주세요.'
   return ''
 }
-export function heldFoods(p:Profile) {
-  return unique([...p.blocked,...p.held,'꿀'])
+export function heldFoods(p: Profile) {
+  return unique([...p.blocked, ...p.held, '꿀'])
 }
-export function pendingFoods(d:Diary) {
-  const unreviewed=d.meals.flatMap(m=>[...m.eaten,...m.unsure])
-  return unique(unreviewed).filter(f=>!d.profile.known.includes(f) && !conflicts([f],heldFoods(d.profile)).length)
+export function pendingFoods(d: Diary) {
+  const unreviewed = d.meals.flatMap((m) => [...m.eaten, ...m.unsure])
+  return unique(unreviewed).filter(
+    (f) => !d.profile.known.includes(f) && !conflicts([f], heldFoods(d.profile)).length,
+  )
 }
-export function eligibleNew(d:Diary, replacingId?:string, anchor?:string) {
-  if(eligibility(d.profile)||pendingFoods(d).length) return []
-  if(d.plans.some(plan=>plan.id!==replacingId && plan.first && (!anchor || plan.date>=anchor)
-     && !d.profile.known.includes(plan.first) && !d.meals.some(m=>m.planId===plan.id))) return []
-  return ingredientNames.filter(f=>!d.profile.known.includes(f) && !conflicts([f],heldFoods(d.profile)).length
-    && recipes.some(r=>r.foods.includes(f) && !dishProblem(r,d.profile,f)))
+export function eligibleNew(d: Diary, replacingId?: string, anchor?: string) {
+  if (eligibility(d.profile) || pendingFoods(d).length) return []
+  if (
+    d.plans.some(
+      (plan) =>
+        plan.id !== replacingId &&
+        plan.first &&
+        (!anchor || plan.date >= anchor) &&
+        !d.profile.known.includes(plan.first) &&
+        !d.meals.some((m) => m.planId === plan.id),
+    )
+  )
+    return []
+  return ingredientNames.filter(
+    (f) =>
+      !d.profile.known.includes(f) &&
+      !conflicts([f], heldFoods(d.profile)).length &&
+      recipes.some((r) => r.foods.includes(f) && !dishProblem(r, d.profile, f)),
+  )
 }
 // All suggestions use the built-in catalogue. Free text, unknown ingredients and uploaded
 // recipe definitions never become planning candidates.
-export function dishProblem(r:Recipe,p:Profile,first?:string) {
+export function dishProblem(r: Recipe, p: Profile, first?: string) {
   const limit = eligibility(p)
   if (limit) return limit
   const catalog = recipeById(r.id)
-  if(!catalog || catalog.foods.join('|')!==r.foods.join('|')) return '구성 재료를 다시 확인해 주세요.'
-  const forbidden=conflicts(r.foods,heldFoods(p))
-  if(forbidden.length) return forbidden.join(' · ')+' 제외 또는 상담 보류'
-  const unknown=r.foods.filter(x=>!p.known.includes(canonical(x)))
-  if (unknown.length>1) return '처음인 재료가 두 가지 이상이에요.'
-  if (unknown.length && first!==unknown[0]) return unknown[0]+' 도입 여부를 먼저 확인해 주세요.'
+  if (!catalog || catalog.foods.join('|') !== r.foods.join('|')) return '구성 재료를 다시 확인해 주세요.'
+  const forbidden = conflicts(r.foods, heldFoods(p))
+  if (forbidden.length) return forbidden.join(' · ') + ' 제외 또는 상담 보류'
+  const unknown = r.foods.filter((x) => !p.known.includes(canonical(x)))
+  if (unknown.length > 1) return '처음인 재료가 두 가지 이상이에요.'
+  if (unknown.length && first !== unknown[0]) return unknown[0] + ' 도입 여부를 먼저 확인해 주세요.'
   return ''
 }
-export function checkPlan(plan:Plan,d:Diary) {
-  if(plan.manual) {
-    const excluded=conflicts(plan.foods,heldFoods(d.profile))
-    if (excluded.length) return excluded.join(' · ')+' 제외 또는 상담 보류'
+export function checkPlan(plan: Plan, d: Diary) {
+  if (plan.manual) {
+    const excluded = conflicts(plan.foods, heldFoods(d.profile))
+    if (excluded.length) return excluded.join(' · ') + ' 제외 또는 상담 보류'
     return d.profile.uncertainReaction ? '원인이 불확실한 반응이 있어요. 의료진과 상의해 주세요.' : ''
   }
-  const r=recipeById(plan.recipeId)
-  if(!r || r.foods.join('|')!==plan.foods.join('|') || plan.name !== r.name) return '식단 구성을 다시 확인해 주세요.'
-  if(plan.unitGrams!==undefined&&!portions(r,1,plan.unitGrams).length) return '한 끼에 쓸 재료가 각각 1 g 이상이 되도록 분량을 늘려 주세요.'
-  const reason=dishProblem(r,d.profile,plan.first)
+  const r = recipeById(plan.recipeId)
+  if (!r || r.foods.join('|') !== plan.foods.join('|') || plan.name !== r.name)
+    return '식단 구성을 다시 확인해 주세요.'
+  if (plan.unitGrams !== undefined && !portions(r, 1, plan.unitGrams).length)
+    return '한 끼에 쓸 재료가 각각 1 g 이상이 되도록 분량을 늘려 주세요.'
+  const reason = dishProblem(r, d.profile, plan.first)
   if (reason) return reason
   if (plan.first && !d.profile.known.includes(plan.first)) {
     if (pendingFoods(d).length) return '관찰 중인 재료가 있어요. 재료 수첩을 확인해 주세요.'
-    if (d.plans.some(item=>item.first && item.id!==plan.id && (item.date<plan.date ||
-      (item.date===plan.date && item.slot<plan.slot)) && !d.profile.known.includes(item.first) &&
-      !d.meals.some(m=>m.planId===item.id))) return '앞선 첫 재료 기록을 확인해 주세요.'
+    if (
+      d.plans.some(
+        (item) =>
+          item.first &&
+          item.id !== plan.id &&
+          (item.date < plan.date || (item.date === plan.date && item.slot < plan.slot)) &&
+          !d.profile.known.includes(item.first) &&
+          !d.meals.some((m) => m.planId === item.id),
+      )
+    )
+      return '앞선 첫 재료 기록을 확인해 주세요.'
   }
   return ''
 }
-export function entry(day:string,slot:number,r:Recipe,first?:string):Plan {
-  const reason=first ? first+' 한 가지만 처음이에요.' :
-    r.iron ? '철분 공급원인 소고기를 넣었어요.' :
-    r.foods.length===1 ? '먹어본 한 가지 재료로 준비해요.' : '먹어본 재료로 구성했어요.'
-  return { id:planKey(day,slot), date:day, slot, recipeId:r.id, foods:[...r.foods], name:r.name, locked:false, first, reason }
+export function entry(day: string, slot: number, r: Recipe, first?: string): Plan {
+  const reason = first
+    ? first + ' 한 가지만 처음이에요.'
+    : r.iron
+      ? '철분 공급원인 소고기를 넣었어요.'
+      : r.foods.length === 1
+        ? '먹어본 한 가지 재료로 준비해요.'
+        : '먹어본 재료로 구성했어요.'
+  return {
+    id: planKey(day, slot),
+    date: day,
+    slot,
+    recipeId: r.id,
+    foods: [...r.foods],
+    name: r.name,
+    locked: false,
+    first,
+    reason,
+  }
 }
-export function completed(plan:Plan, meals:Meal[]) { return meals.some(m=>m.planId===plan.id) }
-export function dayPlans(plans:Plan[],day:string) {return plans.filter(p=>p.date===day).sort((a,b)=>a.slot-b.slot)}
-export function openSlots(d:Diary,day:string,editingId?:string) {
-  const plans=dayPlans(d.plans,day)
-  const extra=d.meals.filter(m=>m.date===day&&!plans.some(p=>m.planId===p.id)).length
-  const free=[0,1,2].filter(slot=>!plans.some(p=>p.slot===slot)).slice(extra)
-  if(editingId) {
-    const edited=plans.find(p=>p.id===editingId && p.manual && !completed(p,d.meals))
+export function completed(plan: Plan, meals: Meal[]) {
+  return meals.some((m) => m.planId === plan.id)
+}
+export function dayPlans(plans: Plan[], day: string) {
+  return plans.filter((p) => p.date === day).sort((a, b) => a.slot - b.slot)
+}
+export function openSlots(d: Diary, day: string, editingId?: string) {
+  const plans = dayPlans(d.plans, day)
+  const extra = d.meals.filter((m) => m.date === day && !plans.some((p) => m.planId === p.id)).length
+  const free = [0, 1, 2].filter((slot) => !plans.some((p) => p.slot === slot)).slice(extra)
+  if (editingId) {
+    const edited = plans.find((p) => p.id === editingId && p.manual && !completed(p, d.meals))
     if (edited) free.push(edited.slot)
   }
-  return free.sort((a,b)=>a-b)
+  return free.sort((a, b) => a - b)
 }
-export function manualEntry(day:string,slot:number,name:string,foods:string[]):Plan {
-  return {id:planKey(day,slot),date:day,slot,manual:true,name:name.trim(),foods:unique(foods.map(canonical)),
-    locked:true,reason:'직접 정한 메뉴예요. 원재료와 섭취 가능 여부를 확인해 주세요.'}
+export function manualEntry(day: string, slot: number, name: string, foods: string[]): Plan {
+  return {
+    id: planKey(day, slot),
+    date: day,
+    slot,
+    manual: true,
+    name: name.trim(),
+    foods: unique(foods.map(canonical)),
+    locked: true,
+    reason: '직접 정한 메뉴예요. 원재료와 섭취 가능 여부를 확인해 주세요.',
+  }
 }
-export function otherChoices(plan:Plan,d:Diary) {
-  if(plan.manual) return []
-  if (checkPlan(plan,d) && eligibility(d.profile)) return []
-  const first = plan.first && eligibleNew(d,plan.id,plan.date).includes(plan.first as typeof ingredientNames[number]) ? plan.first : undefined
-  return recipes.filter(r=>r.id!==plan.recipeId && !dishProblem(r,d.profile,first)).map(r=>
-    entry(plan.date,plan.slot,r,first && r.foods.some(f=>f===first) ? first : undefined))
+export function otherChoices(plan: Plan, d: Diary) {
+  if (plan.manual) return []
+  if (checkPlan(plan, d) && eligibility(d.profile)) return []
+  const first =
+    plan.first && eligibleNew(d, plan.id, plan.date).includes(plan.first as (typeof ingredientNames)[number])
+      ? plan.first
+      : undefined
+  return recipes
+    .filter((r) => r.id !== plan.recipeId && !dishProblem(r, d.profile, first))
+    .map((r) => entry(plan.date, plan.slot, r, first && r.foods.some((f) => f === first) ? first : undefined))
 }
 
-export type PlanDraft={ plans:Plan[], missing:number, skipped:number, problem:string }
-export function buildDraft(data:Diary, start:string, requested?:string, round=0, useStock:string[]=[],preferToppings=!!data.profile.preferToppings):PlanDraft {
-  const {profile:p}=data
-  const problem=eligibility(p)
-  const blank={plans:[],missing:0,skipped:0}
-  if (problem) return {...blank,problem}
-  if (requested && !eligibleNew(data,undefined,start).some(x=>x===requested)) {
-    return {...blank,problem:'새 재료 선택을 다시 확인해 주세요.'}
+export type PlanDraft = { plans: Plan[]; missing: number; skipped: number; problem: string }
+export function buildDraft(
+  data: Diary,
+  start: string,
+  requested?: string,
+  round = 0,
+  useStock: string[] = [],
+  preferToppings = !!data.profile.preferToppings,
+): PlanDraft {
+  const { profile: p } = data
+  const problem = eligibility(p)
+  const blank = { plans: [], missing: 0, skipped: 0 }
+  if (problem) return { ...blank, problem }
+  if (requested && !eligibleNew(data, undefined, start).some((x) => x === requested)) {
+    return { ...blank, problem: '새 재료 선택을 다시 확인해 주세요.' }
   }
-  const pickStyle=(items:Recipe[])=>{
-    const preferred=items.filter(r=>Boolean(r.topping)===preferToppings)
+  const pickStyle = (items: Recipe[]) => {
+    const preferred = items.filter((r) => Boolean(r.topping) === preferToppings)
     return preferred.length ? preferred : items
   }
-  const familiar=pickStyle(recipes.filter(r=>!dishProblem(r,p)))
-  const intro=pickStyle(recipes.filter(r=>r.foods.some(f=>f===requested) && !dishProblem(r,p,requested)))
-  const result:Plan[]=[]
-  const previous=data.meals.filter(m=>m.date<start && isEaten(m)).slice(0,5).map(m=>m.recipeId)
-  let first=requested, missing=0, skipped=0
-  for(let i=0;i<3;i++) {
-    const date=addDays(start,i)
-    const logs=data.meals.filter(m=>m.date===date)
-    let unassigned=logs.filter(m=>!m.planId || !data.plans.some(plan=>plan.id===m.planId)).length
-    let hasIron=logs.some(m=>m.eaten.includes('소고기'))
-    for(let slot=0;slot<p.count;slot++) {
-      const key=planKey(date,slot)
-      const existing=data.plans.find(item=>item.id===key)
-      if (existing && completed(existing,data.meals)) { skipped++;continue }
-      if (existing && (existing.locked || existing.first)) {
+  const familiar = pickStyle(recipes.filter((r) => !dishProblem(r, p)))
+  const intro = pickStyle(
+    recipes.filter((r) => r.foods.some((f) => f === requested) && !dishProblem(r, p, requested)),
+  )
+  const result: Plan[] = []
+  const previous = data.meals
+    .filter((m) => m.date < start && isEaten(m))
+    .slice(0, 5)
+    .map((m) => m.recipeId)
+  let first = requested,
+    missing = 0,
+    skipped = 0
+  for (let i = 0; i < 3; i++) {
+    const date = addDays(start, i)
+    const logs = data.meals.filter((m) => m.date === date)
+    let unassigned = logs.filter((m) => !m.planId || !data.plans.some((plan) => plan.id === m.planId)).length
+    let hasIron = logs.some((m) => m.eaten.includes('소고기'))
+    for (let slot = 0; slot < p.count; slot++) {
+      const key = planKey(date, slot)
+      const existing = data.plans.find((item) => item.id === key)
+      if (existing && completed(existing, data.meals)) {
         skipped++
-        if (!checkPlan(existing,data)) hasIron ||= Boolean(recipeById(existing.recipeId)?.iron)
         continue
       }
-      if(unassigned && !existing){unassigned--;skipped++;continue}
-      const candidates=first ? intro : familiar
-      if (!candidates.length) {missing++;continue}
-      const recent=[...result.map(r=>r.recipeId).reverse(),...previous]
-      const score=(r:Recipe)=>{
-        let value = (r.iron&&!hasIron ? 7 : 0) + (r.foods.length>1?10:0)
-        if(first && r.foods.length===2)value+=3
-        if(!first && r.foods.length>=3)value+=3
-        if (r.foods.some(f=>useStock.includes(f))) value+=5
-        if (recent[0]===r.id) value-=24
-        if (recent.slice(1,5).includes(r.id)) value-=8
-        if (recent[0] && recipeById(recent[0])?.category===r.category) value-=3
+      if (existing && (existing.locked || existing.first)) {
+        skipped++
+        if (!checkPlan(existing, data)) hasIron ||= Boolean(recipeById(existing.recipeId)?.iron)
+        continue
+      }
+      if (unassigned && !existing) {
+        unassigned--
+        skipped++
+        continue
+      }
+      const candidates = first ? intro : familiar
+      if (!candidates.length) {
+        missing++
+        continue
+      }
+      const recent = [...result.map((r) => r.recipeId).reverse(), ...previous]
+      const score = (r: Recipe) => {
+        let value = (r.iron && !hasIron ? 7 : 0) + (r.foods.length > 1 ? 10 : 0)
+        if (first && r.foods.length === 2) value += 3
+        if (!first && r.foods.length >= 3) value += 3
+        if (r.foods.some((f) => useStock.includes(f))) value += 5
+        if (recent[0] === r.id) value -= 24
+        if (recent.slice(1, 5).includes(r.id)) value -= 8
+        if (recent[0] && recipeById(recent[0])?.category === r.category) value -= 3
         return value
       }
-      const choices=candidates.map((_,idx)=>candidates[(idx+round)%candidates.length])
-      const best=choices.sort((a,b)=>score(b)-score(a))[0]
-      const plan=entry(date,slot,best,first)
-      if(!first && best.foods.some(f=>useStock.includes(f))) plan.reason='가지고 있는 '+best.foods.filter(f=>useStock.includes(f)).join(' · ')+' 활용'
+      const choices = candidates.map((_, idx) => candidates[(idx + round) % candidates.length])
+      const best = choices.sort((a, b) => score(b) - score(a))[0]
+      const plan = entry(date, slot, best, first)
+      if (!first && best.foods.some((f) => useStock.includes(f)))
+        plan.reason = '가지고 있는 ' + best.foods.filter((f) => useStock.includes(f)).join(' · ') + ' 활용'
       result.push(plan)
       hasIron ||= best.iron
-      first=undefined
+      first = undefined
     }
   }
-  return {plans:result,missing,skipped,problem:first?'첫 재료를 넣을 수 있는 자리가 없어요. 선택을 바꿔 주세요.':
-    !result.length ? (missing ? '선택한 재료로 만들 메뉴가 없어요. 사용 가능한 재료를 확인해 주세요.' : '이미 기록했거나 고정한 끼니예요. 시작 날짜를 바꿔 보세요.') : ''}
+  return {
+    plans: result,
+    missing,
+    skipped,
+    problem: first
+      ? '첫 재료를 넣을 수 있는 자리가 없어요. 선택을 바꿔 주세요.'
+      : !result.length
+        ? missing
+          ? '선택한 재료로 만들 메뉴가 없어요. 사용 가능한 재료를 확인해 주세요.'
+          : '이미 기록했거나 고정한 끼니예요. 시작 날짜를 바꿔 보세요.'
+        : '',
+  }
 }
