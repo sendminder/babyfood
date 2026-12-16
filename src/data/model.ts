@@ -73,6 +73,7 @@ export const profileSchema = z.object({
   prior: foods.default([]),
   blocked: foods,
   held: foods,
+  holdRevision: id.optional(),
   uncertainReaction: z.boolean(),
   favorites: z.array(id).max(200),
   kitchen: kitchenSchema.optional(),
@@ -111,6 +112,8 @@ export const mealSchema = z
     foods,
     eaten: foods,
     unsure: foods,
+    // Applies only to these past exposures. It never makes an ingredient familiar.
+    reviewedFoods: foods.optional(),
     amount: z.enum([...amounts, '직접 입력']),
     offered: grams.optional(),
     left: grams.optional(),
@@ -123,6 +126,7 @@ export const mealSchema = z
     (m) =>
       m.eaten.every((f) => m.foods.includes(f)) &&
       m.unsure.every((f) => m.foods.includes(f) && !m.eaten.includes(f)) &&
+      (!m.reviewedFoods || m.reviewedFoods.every((f) => m.eaten.includes(f) || m.unsure.includes(f))) &&
       (m.amount !== '안 먹음' || (!m.eaten.length && !m.unsure.length)) &&
       (m.amount !== '직접 입력' || (m.grams !== undefined && m.grams > 0)) &&
       (m.left === undefined ||

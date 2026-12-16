@@ -1,7 +1,7 @@
-import { conflicts, curator, portions, recipeById, type Ingredient } from './food'
+import { curator, portions, recipeById, type Ingredient } from './food'
 import { cookerSteps, supportsCooker } from './kitchen'
 import type { Cooking, Profile } from './model'
-import { heldFoods } from './planner'
+import { recipePause } from './planner'
 
 export type CookStep = {
   title: string
@@ -16,7 +16,7 @@ export type CookStep = {
 export function cookingGuide(state: Cooking | undefined, profile: Profile, day: string) {
   if (!state || state.date !== day || state.version !== curator.version) return
   const recipe = recipeById(state.recipeId)
-  if (!recipe || conflicts(recipe.foods, heldFoods(profile)).length) return
+  if (!recipe || recipePause(recipe, profile)) return
   if (state.myCooker && !supportsCooker(recipe)) return
   const parts = portions(recipe, state.count, state.unitGrams, state.partGrams)
   if (!parts.length) return

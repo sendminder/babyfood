@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import {
   initialProfile,
+  newId,
   mealSchema,
   observationSchema,
   orderedMeals,
@@ -16,8 +17,10 @@ import {
   type Plan,
   type Profile,
 } from './model'
-import { checkPlan, completed, openSlots } from './planner'
+import { checkPlan, completed, openSlots, pendingMeals, releaseHolds } from './planner'
+import { conflicts, expandedFoods } from './food'
 import { today } from './dates'
+import { cookingGuide } from './guidance'
 
 class DiaryDB extends Dexie {
   profiles!: Table<Profile, string>
@@ -94,10 +97,65 @@ export async function readDiary(): Promise<Diary> {
     observations: observations.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)),
   }
 }
+async function writeProfile(value: Profile) {
+  const p = profileSchema.parse(value)
+  if (p.cooking && !cookingGuide(p.cooking, p, today())) delete p.cooking
+  await db.profiles.put(p)
+}
 export function changeProfile(update: (profile: Profile) => Profile) {
   return db.transaction('rw', db.profiles, async () => {
     const current = (await db.profiles.get('home')) ?? initialProfile
-    await db.profiles.put(profileSchema.parse(update(current)))
+    await writeProfile(update(current))
+  })
+}
+export function confirmReview(selected: string[], clearUnknown: boolean, revision: Profile['holdRevision']) {
+  return db.transaction('rw', db.profiles, db.meals, db.observations, async () => {
+    const p = await db.profiles.get('home')
+    if (
+      !p ||
+      p.holdRevision !== revision ||
+      !selected.every((f) => p.held.includes(f)) ||
+      (clearUnknown && !p.uncertainReaction) ||
+      (!selected.length && !clearUnknown)
+    ) {
+      throw new Error('보류 내역이 바뀌었어요. 재료 수첩에서 다시 확인해 주세요.')
+    }
+    const related = expandedFoods(selected)
+    const uncertainMeals = new Set(
+      clearUnknown
+        ? (await db.observations.toArray())
+            .filter((o) => o.status === '이상 반응 의심' && !o.suspects.length)
+            .map((o) => o.mealId)
+        : [],
+    )
+    const reviewed: Meal[] = []
+    for (const meal of await db.meals.toArray()) {
+      const checked = [...meal.eaten, ...meal.unsure].filter(
+        (f) =>
+          !meal.reviewedFoods?.includes(f) && (uncertainMeals.has(meal.id) || conflicts([f], related).length),
+      )
+      if (checked.length)
+        reviewed.push({ ...meal, reviewedFoods: unique([...(meal.reviewedFoods ?? []), ...checked]) })
+    }
+    if (reviewed.length) await db.meals.bulkPut(reviewed)
+    await writeProfile({ ...releaseHolds(p, selected, clearUnknown), holdRevision: newId() })
+  })
+}
+export function confirmFamiliar(food: string, mealId: string) {
+  return db.transaction('rw', db.profiles, db.meals, db.plans, db.observations, async () => {
+    const d = await readDiary()
+    const meal = pendingMeals(d).get(food)
+    if (
+      d.profile.uncertainReaction ||
+      d.profile.held.length ||
+      !meal ||
+      meal.id !== mealId ||
+      !meal.eaten.includes(food) ||
+      !d.observations.some((o) => o.mealId === mealId && o.status === '지금까지 특이사항 못 봄')
+    ) {
+      throw new Error('최근 식사와 반응 기록을 다시 확인해 주세요.')
+    }
+    await writeProfile({ ...d.profile, known: unique([...d.profile.known, food]) })
   })
 }
 export async function saveMeal(row: Meal, photo?: Picture, editing = false) {
@@ -109,6 +167,14 @@ export async function saveMeal(row: Meal, photo?: Picture, editing = false) {
     async () => {
       const before = await db.meals.get(m.id)
       if (editing && !before) throw new Error('기록이 이미 삭제됐어요.')
+      // Only confirmReview may create review markers. Keep them on a memo edit, not on new exposures.
+      delete m.reviewedFoods
+      const retained = before?.reviewedFoods?.filter(
+        (f) =>
+          (before.eaten.includes(f) && m.eaten.includes(f)) ||
+          (before.unsure.includes(f) && m.unsure.includes(f)),
+      )
+      if (retained?.length) m.reviewedFoods = retained
       if (before) {
         const related = await db.observations.where('mealId').equals(m.id).toArray()
         if (related.some((o) => o.date + o.time < m.date + m.time)) {
@@ -174,9 +240,10 @@ export async function observe(row: Observation, editing = false) {
       throw new Error('식사에 포함된 재료인지 확인해 주세요.')
     if (o.status === '이상 반응 의심') {
       const p = (await db.profiles.get('home')) ?? initialProfile
-      await db.profiles.put({
+      await writeProfile({
         ...p,
         held: unique([...p.held, ...o.suspects]),
+        holdRevision: newId(),
         uncertainReaction: p.uncertainReaction || !o.suspects.length,
       })
     }

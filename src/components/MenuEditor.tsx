@@ -190,7 +190,10 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
               <h3>
                 준비할 재료 <small>선택</small>
               </h3>
-              <p className="hint">고른 재료는 식사 기록에 미리 채워져요.</p>
+              <p className="hint">
+                고른 재료는 식사 기록에 미리 채워져요. 메뉴 이름으로는 제외 식품을 확인할 수 없어요. 포장지와
+                원재료를 직접 확인하세요.
+              </p>
               <FoodPicker
                 options={unique([...ingredientNames, ...foods, ...(showMore ? allNames : [])])}
                 selected={foods}

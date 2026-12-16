@@ -61,16 +61,48 @@ export function eligibility(p: Profile) {
   return ''
 }
 export function heldFoods(p: Profile) {
-  return unique([...p.blocked, ...p.held, '꿀'])
+  // Keep the original suspects for review. Match their components during planning too.
+  return unique([...p.blocked, ...expandedFoods(p.held), '꿀'])
+}
+export function releaseHolds(p: Profile, selected: string[], clearUnknown: boolean): Profile {
+  const related = expandedFoods(p.held.filter((f) => selected.includes(f)))
+  return {
+    ...p,
+    held: p.held.filter((f) => !selected.includes(f)),
+    uncertainReaction: clearUnknown ? false : p.uncertainReaction,
+    // Consultation clears a pause. It does not approve the food or any related recipe for automatic reuse.
+    known: p.known.filter((f) => !conflicts([f], related).length),
+  }
+}
+export function recipePause(r: Recipe, p: Profile) {
+  const forbidden = conflicts(r.foods, heldFoods(p))
+  if (forbidden.length) return '제외·보류 중인 재료가 있어요. ' + forbidden.join(' · ')
+  if (p.uncertainReaction) return '원인이 불확실한 반응이 있어요. 의료진과 먼저 상의해 주세요.'
+  if (p.held.length && r.foods.some((f) => !p.known.includes(f)))
+    return '반응 기록이 있어요. 새 재료를 소개하기 전에 의료진과 상의해 주세요.'
+  return ''
+}
+export function pendingMeals(d: Diary) {
+  const result = new Map<string, Meal>()
+  const excluded = heldFoods(d.profile)
+  const known = new Set(d.profile.known)
+  // A past consultation must not be reused for a later meal, even on the same day.
+  for (const meal of d.meals) {
+    for (const f of [...meal.eaten, ...meal.unsure]) {
+      if (known.has(f) || meal.reviewedFoods?.includes(f)) continue
+      const before = result.get(f)
+      if (before && before.date + before.time >= meal.date + meal.time) continue
+      if (!before && conflicts([f], excluded).length) continue
+      result.set(f, meal)
+    }
+  }
+  return result
 }
 export function pendingFoods(d: Diary) {
-  const unreviewed = d.meals.flatMap((m) => [...m.eaten, ...m.unsure])
-  return unique(unreviewed).filter(
-    (f) => !d.profile.known.includes(f) && !conflicts([f], heldFoods(d.profile)).length,
-  )
+  return [...pendingMeals(d).keys()]
 }
 export function eligibleNew(d: Diary, replacingId?: string, anchor?: string) {
-  if (eligibility(d.profile) || pendingFoods(d).length) return []
+  if (eligibility(d.profile) || d.profile.held.length || pendingFoods(d).length) return []
   if (
     d.plans.some(
       (plan) =>
@@ -96,8 +128,8 @@ export function dishProblem(r: Recipe, p: Profile, first?: string) {
   if (limit) return limit
   const catalog = recipeById(r.id)
   if (!catalog || catalog.foods.join('|') !== r.foods.join('|')) return '구성 재료를 다시 확인해 주세요.'
-  const forbidden = conflicts(r.foods, heldFoods(p))
-  if (forbidden.length) return forbidden.join(' · ') + ' 제외 또는 상담 보류'
+  const pause = recipePause(r, p)
+  if (pause) return pause
   const unknown = r.foods.filter((x) => !p.known.includes(canonical(x)))
   if (unknown.length > 1) return '처음인 재료가 두 가지 이상이에요.'
   if (unknown.length && first !== unknown[0]) return unknown[0] + ' 도입 여부를 먼저 확인해 주세요.'

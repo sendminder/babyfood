@@ -21,6 +21,7 @@ import {
   firstMeals,
   pendingFoods,
   heldFoods,
+  recipePause,
   openSlots,
   dishProblem,
 } from '../data/planner'
@@ -391,9 +392,7 @@ function Shortcuts() {
 export function Today() {
   const { open, go, profile, data } = useApp()
   const visible = recipes.filter((r) =>
-    profile.checked
-      ? !dishProblem(r, profile)
-      : r.tile >= 0 && !conflicts(r.foods, heldFoods(profile)).length,
+    profile.checked ? !dishProblem(r, profile) : r.tile >= 0 && !recipePause(r, profile),
   )
   const tops = visible
     .filter((r) => r.topping)
@@ -403,7 +402,7 @@ export function Today() {
     profile.preferToppings ? tops.concat(regular) : [...regular.slice(0, 2), ...tops, ...regular.slice(2)]
   ).slice(0, 3)
   const intro = pendingFoods(data)
-  const known = profile.known.slice(-4)
+  const known = profile.known.filter((f) => !conflicts([f], heldFoods(profile)).length).slice(-4)
   return (
     <div className="home-layout">
       <div className="journal-column">

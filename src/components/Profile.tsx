@@ -2,10 +2,17 @@ import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Info, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
 import { ages, textures, unique, type Profile, type Serving } from '../data/model'
-import { allNames, conflicts, ingredientNames, type Recipe } from '../data/food'
+import { allNames, conflicts, expandedFoods, ingredientNames, type Recipe } from '../data/food'
 import { dateText, today } from '../data/dates'
-import { allergenHistory, eligibility, firstMeals, heldFoods, pendingFoods } from '../data/planner'
-import { changeProfile, errorText } from '../data/store'
+import {
+  allergenHistory,
+  eligibility,
+  firstMeals,
+  heldFoods,
+  pendingFoods,
+  pendingMeals,
+} from '../data/planner'
+import { changeProfile, confirmFamiliar, confirmReview, errorText } from '../data/store'
 import { FoodArt, FoodPicker, HelpButton, Problem, RowButton, SheetFrame } from './Common'
 
 export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | Recipe } & Serving) {
@@ -24,19 +31,24 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
     setBusy(true)
     try {
       const prior = p.known.filter((f) => profile.prior.includes(f) || !first.has(f))
-      await changeProfile((current) => ({
-        ...p,
-        checked: today(),
-        prior,
-        held: current.held,
-        uncertainReaction: current.uncertainReaction,
-        known: p.known.filter((f) => !blocked.includes(f)),
-        favorites: current.favorites,
-        kitchen: current.kitchen,
-        cooking: current.cooking,
-        preferToppings: current.preferToppings,
-        prepChecklist: current.prepChecklist,
-      }))
+      await changeProfile((current) => {
+        if (current.holdRevision !== p.holdRevision)
+          throw new Error('반응이나 보류 설정이 바뀌었어요. 설정을 다시 열어 확인해 주세요.')
+        return {
+          ...p,
+          checked: today(),
+          prior,
+          held: current.held,
+          holdRevision: current.holdRevision,
+          uncertainReaction: current.uncertainReaction,
+          known: p.known.filter((f) => !blocked.includes(f)),
+          favorites: current.favorites,
+          kitchen: current.kitchen,
+          cooking: current.cooking,
+          preferToppings: current.preferToppings,
+          prepChecklist: current.prepChecklist,
+        }
+      })
       if (next && !problem)
         replace(
           next === 'plan' ? { type: 'createPlan' } : { type: 'schedule', recipe: next, unitGrams, partGrams },
@@ -211,14 +223,16 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
 export function Foods() {
   const { profile, data, open, notify } = useApp()
   const first = firstMeals(data.meals)
-  const pending = pendingFoods(data)
+  const pendingByFood = pendingMeals(data)
+  const pending = [...pendingByFood.keys()]
   const tasted = unique([...first.keys(), ...profile.known, ...profile.prior])
+  const related = expandedFoods(profile.held).filter((f) => !profile.held.includes(f))
   const [confirm, setConfirm] = useState<string>()
   const [showHistory, setShowHistory] = useState(false)
   const [issue, setIssue] = useState('')
-  async function allow(f: string) {
+  async function allow(f: string, mealId: string) {
     try {
-      await changeProfile((p) => ({ ...p, known: unique([...p.known, f]) }))
+      await confirmFamiliar(f, mealId)
       setConfirm(undefined)
       notify('다음 식단에서 사용할 수 있어요')
     } catch (e) {
@@ -243,6 +257,11 @@ export function Foods() {
           <div className="inset danger">
             <h3>상담 전 추천 보류</h3>
             <p>{[...profile.held, ...(profile.uncertainReaction ? ['원인 불확실'] : [])].join(' · ')}</p>
+            {!!related.length && <p>함께 추천을 멈춘 항목 · {related.join(' · ')}</p>}
+            <p>
+              새 재료 소개와 실제로 제한할 식품은 의료진과 상의하세요. 이 표시는 알레르기 진단을 뜻하지
+              않아요.
+            </p>
             <button className="text-link" onClick={() => open({ type: 'review' })}>
               상담 후 설정 관리 <ChevronRight size={16} />
             </button>
@@ -266,7 +285,7 @@ export function Foods() {
           <section className="grid-stack">
             <h3>관찰 중</h3>
             {pending.map((f) => {
-              const m = first.get(f) ?? data.meals.find((row) => row.unsure.includes(f))
+              const m = pendingByFood.get(f)
               if (!m) return null
               const noted = data.observations.some(
                 (o) => o.mealId === m.id && o.status === '지금까지 특이사항 못 봄',
@@ -280,7 +299,9 @@ export function Foods() {
                       <ChevronRight size={16} />
                     </button>
                   </div>
-                  {!first.has(f) ? (
+                  {profile.uncertainReaction || profile.held.length ? (
+                    <p>상담 후 보류 설정을 먼저 확인해 주세요.</p>
+                  ) : !m.eaten.includes(f) ? (
                     <p>먹었는지 아직 확인되지 않았어요.</p>
                   ) : !noted ? (
                     <button className="secondary full" onClick={() => open({ type: 'observe', meal: m })}>
@@ -292,7 +313,7 @@ export function Foods() {
                         충분히 관찰했고 다시 먹이기로 한 재료만 추가하세요. 반응이 의심되면 의료진과 먼저
                         상의하세요.
                       </p>
-                      <button className="secondary full" onClick={() => allow(f)}>
+                      <button className="secondary full" onClick={() => allow(f, m.id)}>
                         다시 쓸 재료로 선택
                       </button>
                     </>
@@ -388,6 +409,7 @@ export function Foods() {
 
 export function Review() {
   const { profile, close, notify } = useApp()
+  const [revision] = useState(profile.holdRevision)
   const [selected, setSelected] = useState<string[]>([])
   const [clearUnknown, setClearUnknown] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
@@ -395,12 +417,7 @@ export function Review() {
   async function release() {
     if (!confirmed) return
     try {
-      await changeProfile((p) => ({
-        ...p,
-        held: p.held.filter((f) => !selected.includes(f)),
-        uncertainReaction: clearUnknown ? false : p.uncertainReaction,
-        known: p.known.filter((f) => !selected.includes(f)),
-      }))
+      await confirmReview(selected, clearUnknown, revision)
       close()
       notify('상담 후 보류 설정을 바꿨어요')
     } catch (e) {
@@ -413,6 +430,7 @@ export function Review() {
         <p>
           의료진과 상의해 보류를 해제하기로 한 항목만 선택하세요. 보류를 풀어도 식단에 자동으로 넣지 않아요.
         </p>
+        <p className="hint">관련된 이전 식사의 관찰만 마쳐요. 반응 기록은 남고, 이후 섭취는 새로 확인해요.</p>
         <FoodPicker options={profile.held} selected={selected} onChange={setSelected} />
         {profile.uncertainReaction && (
           <label className="checkbox">

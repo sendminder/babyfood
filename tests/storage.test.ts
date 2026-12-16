@@ -7,6 +7,8 @@ import {
   readDiary,
   saveMeal,
   changeProfile,
+  confirmFamiliar,
+  confirmReview,
   deleteMeal,
   applyPlans,
   observe,
@@ -19,8 +21,16 @@ import {
 } from '../src/data/store'
 import { today } from '../src/data/dates'
 import { savePlanServing } from '../src/data/store'
-import { recipes } from '../src/data/food'
-import { entry, buildDraft, manualEntry, openSlots } from '../src/data/planner'
+import { curator, recipes } from '../src/data/food'
+import {
+  entry,
+  buildDraft,
+  manualEntry,
+  openSlots,
+  pendingMeals,
+  pendingFoods,
+  firstMeals,
+} from '../src/data/planner'
 import { type Meal } from '../src/data/model'
 import { exportArchive, openArchive, restoreArchive } from '../src/data/backup'
 const date = today()
@@ -161,6 +171,44 @@ test('manual menus keep completed meals, held and composite ingredients out of n
   await saveMeal({ ...row, id: 'other', planId: allowed.id })
   await assert.rejects(saveManualPlan({ ...allowed, name: '변경' }, allowed))
 })
+test('a reaction invalidates an in-progress guide and stays effective in other tabs and backups', async () => {
+  await setup()
+  await changeProfile((p) => ({
+    ...p,
+    known: ['쌀', '두부'],
+    cooking: {
+      id: 'cook',
+      date,
+      recipeId: 'top-tofu',
+      version: curator.version,
+      index: 2,
+      count: 1,
+      unitGrams: 75,
+      myCooker: true,
+    },
+  }))
+  const stale = (await readDiary()).profile.cooking
+  assert.ok(stale)
+  await saveMeal({ ...row, name: '기록', foods: ['두유'], eaten: ['두유'] })
+  await observe({
+    id: 'obs',
+    mealId: row.id,
+    status: '이상 반응 의심',
+    suspects: ['두유'],
+    symptoms: ['두드러기'],
+    date,
+    time: '00:15',
+    memo: '',
+  })
+  assert.equal((await readDiary()).profile.cooking, undefined)
+  await changeProfile((p) => ({ ...p, cooking: stale }))
+  assert.equal((await readDiary()).profile.cooking, undefined)
+  const archive = await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(archive, password))
+  assert.deepEqual((await readDiary()).profile.held, ['두유'])
+  await assert.rejects(saveManualPlan(manualEntry(date, 1, '두부죽', ['두부'])), /대두/)
+})
 test('password-encrypted backup round trip includes photos, settings, plans and observations', async () => {
   await setup()
   await saveMeal({ ...row, photoId: picture.id }, picture)
@@ -284,4 +332,81 @@ test('custom ingredient weights persist in a backup and stale edits cannot overw
   const reset = (await readDiary()).plans[0]
   assert.equal(reset.partGrams, undefined)
   assert.equal(reset.unitGrams, undefined)
+})
+
+test('consultation covers only prior linked meals and rejects stale releases for a second report', async () => {
+  await setup()
+  const meal = { ...row, foods: ['쌀', '두유'], eaten: ['쌀', '두유'] }
+  await saveMeal(meal)
+  await saveMeal({ ...row, id: 'other', foods: ['당근'], eaten: ['당근'] })
+  const suspect = {
+    id: 'obs',
+    mealId: meal.id,
+    status: '이상 반응 의심' as const,
+    suspects: ['두유'],
+    symptoms: [],
+    date,
+    time: '00:15',
+    memo: '',
+  }
+  await observe(suspect)
+  const previous = (await readDiary()).profile.holdRevision
+  await observe({ ...suspect, id: 'obs2', time: '00:20' })
+  const revision = (await readDiary()).profile.holdRevision
+  assert.notEqual(previous, revision)
+  await assert.rejects(confirmReview(['두유'], false, previous), /바뀌었어요/)
+  assert.deepEqual((await readDiary()).profile.held, ['두유'])
+  await confirmReview(['두유'], false, revision)
+  const reviewed = await readDiary()
+  assert.equal(reviewed.observations.length, 2)
+  assert.deepEqual(reviewed.profile.held, [])
+  assert.ok(!reviewed.profile.known.includes('두유'))
+  assert.deepEqual(pendingFoods(reviewed), ['당근'])
+  assert.deepEqual(firstMeals(reviewed.meals).get('두유')?.reviewedFoods, ['두유'])
+  await saveMeal({ ...meal, memo: '식사 메모 정정' }, undefined, true)
+  const file = await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(file, password))
+  assert.deepEqual(pendingFoods(await readDiary()), ['당근'])
+  await saveMeal({ ...meal, id: 'next', time: '00:25', reviewedFoods: ['두유'] })
+  const again = await readDiary()
+  assert.equal(firstMeals(again.meals).get('두유')?.id, meal.id)
+  assert.equal(pendingMeals(again).get('두유')?.id, 'next')
+  await assert.rejects(confirmFamiliar('두유', meal.id), /다시 확인/)
+  await assert.rejects(confirmFamiliar('두유', 'next'), /다시 확인/)
+  await observe({
+    ...suspect,
+    id: 'later',
+    mealId: 'next',
+    time: '00:30',
+    status: '지금까지 특이사항 못 봄',
+    suspects: [],
+  })
+  await confirmFamiliar('두유', 'next')
+  assert.deepEqual(pendingFoods(await readDiary()), ['당근'])
+})
+test('unknown cause review leaves other food observations open and never fabricates eating', async () => {
+  await setup()
+  await saveMeal({ ...row, foods: ['쌀', '단호박'], eaten: ['쌀'], unsure: ['단호박'] })
+  await saveMeal({ ...row, id: 'separate', foods: ['당근'], eaten: ['당근'] })
+  await observe({
+    id: 'o',
+    mealId: row.id,
+    status: '이상 반응 의심',
+    suspects: [],
+    symptoms: [],
+    date,
+    time: '00:25',
+    memo: '',
+  })
+  const before = await readDiary()
+  assert.ok(before.profile.uncertainReaction)
+  await confirmReview([], true, before.profile.holdRevision)
+  const after = await readDiary()
+  assert.ok(!after.profile.uncertainReaction)
+  assert.ok(!after.profile.known.includes('단호박'))
+  assert.equal(firstMeals(after.meals).has('단호박'), false)
+  assert.deepEqual(pendingFoods(after), ['당근'])
+  await saveMeal({ ...row, foods: ['쌀', '단호박'], eaten: ['쌀', '단호박'] }, undefined, true)
+  assert.equal(pendingMeals(await readDiary()).get('단호박')?.id, row.id)
 })

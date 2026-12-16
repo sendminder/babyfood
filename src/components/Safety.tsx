@@ -182,8 +182,8 @@ export function ObservationEditor({ meal, observation }: { meal: Meal; observati
                     의심되는 재료 <small>선택</small>
                   </h3>
                   <p className="hint">
-                    선택한 재료가 든 메뉴는 상담 전까지 보류해요. 원인을 모르겠다면 비워 두세요. 전체 자동
-                    식단을 잠시 멈춰요.
+                    상담 전까지 선택한 재료와 관련된 메뉴, 새 재료 추천을 멈춰요. 원인을 모르겠다면 비워
+                    두세요. 전체 자동 식단을 잠시 멈춰요.
                   </p>
                   <FoodPicker options={meal.foods} selected={suspects} onChange={setSuspects} />
                 </div>

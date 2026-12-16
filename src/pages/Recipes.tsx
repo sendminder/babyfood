@@ -19,6 +19,7 @@ import {
   eligibility,
   entry,
   heldFoods,
+  recipePause,
 } from '../data/planner'
 import { planKey, slots, type Plan, type Serving } from '../data/model'
 import { applyPlans, changeProfile, errorText, savePlanServing } from '../data/store'
@@ -193,7 +194,7 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
       setIssue(errorText(e))
     }
   }
-  const excluded = conflicts(r.foods, heldFoods(profile))
+  const pause = recipePause(r, profile)
   const total = ingredients.reduce((n, x) => n + x.grams, 0)
   async function saveServing() {
     if (!plan || saving || !canPlan) return
@@ -232,7 +233,7 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
               )}
               <button
                 className="primary"
-                disabled={!!excluded.length || !canPlan}
+                disabled={!!pause || !canPlan}
                 onClick={() =>
                   open(
                     !profile.checked
@@ -266,7 +267,7 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
           </div>
           <Favorite recipe={r} />
         </div>
-        {!excluded.length && (
+        {!pause && (
           <CookAction
             disabled={!canPlan}
             recipe={r}
@@ -291,8 +292,8 @@ export function RecipeDetail({ recipe: r, plan }: { recipe: Recipe; plan?: Plan 
             {withCooker && <BaseGuide grams={ingredients[0]?.grams} count={count} />}
           </section>
         )}
-        {excluded.length > 0 && <Problem text={'제외·보류 중인 재료가 있어요. ' + excluded.join(', ')} />}
-        {!excluded.length && r.allergens.length > 0 && r.foods.some((f) => !profile.known.includes(f)) && (
+        {pause && <Problem text={pause} />}
+        {!pause && r.allergens.length > 0 && r.foods.some((f) => !profile.known.includes(f)) && (
           <p className="info-block">
             처음 먹는 식품은 한 번에 하나씩 소개해요. 아래 조리 분량은 알레르기 검사나 첫 섭취량 기준으로 쓰지
             마세요.

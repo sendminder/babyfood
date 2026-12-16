@@ -171,10 +171,16 @@ test('prep totals separate rice, toppings, first exposures and ingredients for m
       ['브로콜리', 10],
     ],
   )
-  data.profile.held = ['대두']
+  data.profile.blocked = ['대두']
   const safe = preparation(data, date)
   assert.equal(safe.riceTotal, 120)
   assert.ok(!safe.others.length && !safe.toppings.some((p) => p.name === '두부'))
+  data.profile.blocked = []
+  data.profile.held = ['두유']
+  const afterReaction = preparation(data, date)
+  assert.equal(afterReaction.riceTotal, 60)
+  assert.deepEqual(afterReaction.first, [])
+  assert.ok(!afterReaction.others.length && !afterReaction.toppings.some((p) => p.name === '두부'))
   data.profile.uncertainReaction = true
   assert.equal(preparation(data, date).count, 0)
 })
@@ -297,6 +303,13 @@ test('cooking bookmarks expire and recheck recipe versions, exclusions and chang
   assert.equal(cookingGuide(state, initialProfile, state.date)?.steps[2].grams, 210)
   assert.equal(cookingGuide(state, initialProfile, '2026-12-17'), undefined)
   assert.equal(cookingGuide(state, { ...initialProfile, held: ['대두'] }, state.date), undefined)
+  assert.equal(
+    cookingGuide(state, { ...initialProfile, known: ['쌀', '두부'], held: ['두유'] }, state.date),
+    undefined,
+  )
+  assert.equal(cookingGuide(state, { ...initialProfile, held: ['소고기'] }, state.date), undefined)
+  assert.ok(cookingGuide(state, { ...initialProfile, known: ['쌀', '두부'], held: ['소고기'] }, state.date))
+  assert.equal(cookingGuide(state, { ...initialProfile, uncertainReaction: true }, state.date), undefined)
   for (const bad of [
     { version: 'old' },
     { recipeId: 'unknown' },

@@ -313,6 +313,10 @@ export function PlanMaker() {
                   </p>
                 )}
               </>
+            ) : profile.held.length ? (
+              <p className="hint">
+                상담 전까지 첫 재료는 쉬어 가요. 보류한 재료와 관련된 메뉴를 빼고 익숙한 재료만 골라요.
+              </p>
             ) : (
               <p className="hint">예정·관찰 중인 재료가 있거나 새로 넣을 수 있는 재료가 없어요.</p>
             )}

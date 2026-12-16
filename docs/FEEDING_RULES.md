@@ -37,7 +37,15 @@
 
 **상담용 요약**에는 어떤 음식을 어떻게 조리해 언제 먹었는지, 증상 시작 시각과 경과, 취한 조치를 시간순으로 보여준다. 사용자가 기기에서 열어 보여줄 수 있게 한다. 진단명과 원인 추정 점수는 넣지 않는다. 여러 음식을 오래 제한하는 결정은 의료진과 상의하도록 안내한다. [질병관리청 식품 알레르기 예방관리](https://health.kdca.go.kr/healthinfo/biz/health/ntcnInfo/healthSourc/thtimtCntnts/thtimtCntntsView.do?thtimt_cntnts_sn=81)
 
-### 응급 상황 화면 초안
+### 반응을 기록한 뒤 식단에서 달라지는 점
+
+**의심한 원재료와 관련된 메뉴**는 즉시 추천을 멈춘다. 예를 들어 보호자가 직접 입력한 ‘두유’를 의심 재료로 고르면, 재료 수첩에는 ‘두유’를 그대로 남기고 ‘대두’를 함께 보류한다. 대두를 포함하는 두부 메뉴는 오늘의 추천, 식단 초안과 교체, 준비 목록, 조리 이어보기에서 제외된다. 처음 먹는 다른 재료를 제안하는 기능도 상담 전까지 멈춘다. 원인을 특정하지 못했다면 전체 자동 추천과 단계별 조리 안내를 보류한다. 일기와 진료용 이력은 계속 열 수 있다.
+
+이 규칙은 앱이 잠시 추천을 멈추는 범위다. 특정 알레르기를 진단하거나 식품군 전체를 장기간 제한하라는 의미는 없다. 실제로 어떤 식품을 피하고 다시 먹을지는 의료진과 결정한다. [질병관리청 영유아 식이영양](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)과 FARE의 [대두](https://www.foodallergy.org/living-food-allergy/food-allergy-essentials/common-allergens/soy), [우유](https://www.foodallergy.org/living-food-allergy/food-allergy-essentials/common-allergens/milk), [달걀](https://www.foodallergy.org/living-food-allergy/food-allergy-essentials/common-allergens/egg), [생선](https://www.foodallergy.org/living-food-allergies/food-allergy-essentials/common-allergens/fish) 자료를 참고했다. 앱은 명시적으로 선택한 재료와 등록된 별칭·원재료만 확인한다. 제품명이나 사진에서 성분과 교차 접촉 여부를 알아낼 수 없다.
+
+**재료 수첩 → 상담 후 설정 관리**에서 상담한 항목을 선택하고 확인한다. 이전의 관련 식사를 다시 관찰하라는 요청은 종료하고, 당시의 식사·증상 기록과 실제 첫 섭취 날짜는 유지한다. 보류를 풀어도 해당 재료를 자동으로 먹어본 재료 목록에 넣지 않는다. 같은 날 다시 기록한 섭취도 별도 확인하며, 이전 식사에 남긴 관찰 결과를 가져오지 않는다. 다른 화면에서 반응 기록이 추가됐다면 보류 내역을 새로 확인해야 한다.
+
+### 응급 상황 안내
 
 > **숨쉬기 힘들거나 갑자기 축 처지거나 혀·목이 붓는 등 심한 반응이 의심되면 즉시 119에 연락하세요.**<br>
 > 의심 음식을 중단하고, 처방받은 자가주사용 에피네프린이 있으면 지시받은 대로 즉시 사용하세요. 호전돼도 응급실 진료가 필요합니다. 기록은 나중에 해도 됩니다.

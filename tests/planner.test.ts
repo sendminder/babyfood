@@ -12,6 +12,9 @@ import {
   entry,
   otherChoices,
   pendingFoods,
+  heldFoods,
+  releaseHolds,
+  manualEntry,
 } from '../src/data/planner'
 import {
   initialProfile,
@@ -157,6 +160,33 @@ test('blocking after planning invalidates even a locked meal and replacement lis
   assert.equal(draft.skipped, 1)
   assert.ok(draft.plans.every((p) => p.id !== plan.id && !p.foods.includes('소고기')))
   assert.ok(otherChoices(plan, d).every((p) => !p.foods.includes('소고기')))
+})
+test('an unresolved reaction pauses related ingredients and new introductions without inferring an allergy', () => {
+  const d = sample({
+    held: ['두유', '달걀흰자'],
+    known: ['쌀', '두부', '달걀', '소고기'],
+    blocked: ['애호박'],
+  })
+  assert.deepEqual(d.profile.held, ['두유', '달걀흰자'])
+  assert.ok(heldFoods(d.profile).includes('대두'))
+  assert.equal(eligibleNew(d).length, 0)
+  assert.match(checkPlan(manualEntry(day, 0, '두부죽', ['순두부']), d), /대두/)
+  assert.match(checkPlan(manualEntry(day, 0, '달걀죽', ['계란']), d), /달걀/)
+  assert.match(checkPlan(entry(day, 0, recipes[3], '당근'), d), /새 재료/)
+  assert.ok(buildDraft(d, day, '당근').problem)
+  const familiar = buildDraft(d, day)
+  assert.ok(familiar.plans.length)
+  assert.ok(familiar.plans.every((p) => p.foods.every((f) => ['쌀', '소고기'].includes(f))))
+  d.profile = releaseHolds(d.profile, ['두유'], false)
+  assert.deepEqual(d.profile.held, ['달걀흰자'])
+  assert.deepEqual(d.profile.known, ['쌀', '달걀', '소고기'])
+  assert.ok(!heldFoods(d.profile).includes('대두'))
+  assert.ok(!eligibleNew(d).length)
+  d.profile = releaseHolds(d.profile, ['달걀흰자'], false)
+  assert.deepEqual(d.profile.known, ['쌀', '소고기'])
+  assert.deepEqual(d.profile.blocked, ['애호박'])
+  assert.ok(eligibleNew(d).includes('두부'))
+  assert.ok(!buildDraft(d, day).plans.some((p) => p.foods.includes('두부')))
 })
 test('no second introduction in a draft or through replacements', () => {
   const d = sample()
