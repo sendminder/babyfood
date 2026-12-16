@@ -5,7 +5,7 @@ import { dateText, nowTime, today } from '../data/dates'
 import { allNames, canonical, ingredientNames, recipeById, recipes } from '../data/food'
 import { amountText, choices, exactAmount, newId, unique, type LogDraft, type Meal, type Taste } from '../data/model'
 import { preparePicture } from '../data/photo'
-import { db, deleteMeal, errorText, saveMeal } from '../data/store'
+import { deleteMeal, discardDraft, errorText, saveDraft, saveMeal } from '../data/store'
 import { DishArt, FoodPicker, HelpButton, PictureView, Problem, SheetFrame } from './Common'
 import { AmountButtons } from '../pages/Today'
 
@@ -33,7 +33,7 @@ export function DraftChoice({input}:{input:LogInput}) {
   const {pending,replace,notify}=useApp()
   async function startNew() {
     try {
-      await db.drafts.delete('draft')
+      await discardDraft()
       replace({type:'record',input})
     } catch(e){notify(errorText(e))}
   }
@@ -80,8 +80,7 @@ export function RecordEditor({input}:{input:LogInput}) {
   useEffect(()=>{alive.current=true; return ()=>{alive.current=false}},[])
   function write(next:LogDraft) {
     const seq=++revision.current
-    const pending={id:'draft' as const,draft:next}
-    pendingWrite.current=db.drafts.put(pending).then(()=>{
+    pendingWrite.current=saveDraft(next).then(()=>{
       if(seq===revision.current && alive.current) setDraftFailed(false)
     }).catch(()=>{
       if(seq===revision.current && alive.current) setDraftFailed(true)
@@ -120,7 +119,7 @@ export function RecordEditor({input}:{input:LogInput}) {
   }
   async function discard(){
     if(!confirmDiscard) {setConfirmDiscard(true);return}
-    try {await pendingWrite.current;await db.drafts.delete('draft');close()}catch(e){setProblem(errorText(e))}
+    try {await pendingWrite.current;await discardDraft();close()}catch(e){setProblem(errorText(e))}
   }
   async function save() {
     if (busy||processing) return

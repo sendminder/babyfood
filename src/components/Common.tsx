@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { Check, ChevronRight, Heart, ShieldPlus, X, AlertCircle, Clock3, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
-import { db, changeProfile, errorText } from '../data/store'
+import { pictureBytes, changeProfile, errorText } from '../data/store'
 import { amountText, toggle, type Meal, type Plan } from '../data/model'
 import { conflicts, recipeById, spriteIndex, type Recipe } from '../data/food'
 import { checkPlan, firstMeals, heldFoods } from '../data/planner'
@@ -75,7 +75,7 @@ export function PictureView({id,src,alt='',thumb=false,className=''}:{id?:string
     }
     setUrl('')
     if(src) display(src)
-    else if(id) db.pictures.get(id).then(p=>display(thumb?p?.thumb:p?.image)).catch(()=>{})
+    else if(id) pictureBytes(id,thumb).then(display).catch(()=>{})
     return ()=>{alive=false;if(object) URL.revokeObjectURL(object)}
   },[id,src,thumb])
   return url?<img src={url} alt={alt} className={'user-photo '+className}/>:<span className={'photo-placeholder '+className}/>

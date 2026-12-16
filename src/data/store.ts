@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { initialProfile, mealSchema, observationSchema, orderedMeals, planSchema, profileSchema, unique,
-  type Diary, type Meal, type Observation, type Pending, type Picture, type Plan, type Profile } from './model'
+  type Diary, type LogDraft, type Meal, type Observation, type Pending, type Picture, type Plan, type Profile } from './model'
 import { checkPlan, completed, openSlots } from './planner'
 import { today } from './dates'
 
@@ -9,7 +9,9 @@ class DiaryDB extends Dexie {
   meals!: Table<Meal,string>
   plans!: Table<Plan,string>
   observations!: Table<Observation,string>
-  pictures!: Table<Picture,string>
+  pictures!: Table<{id:string,image:ArrayBuffer,thumb?:ArrayBuffer},string>
+  thumbnails!: Table<{id:string,thumb:ArrayBuffer},string>
+  draftPictures!: Table<Picture,string>
   drafts!: Table<Pending,string>
   constructor() {
     super('hanip-calendar')
@@ -17,9 +19,41 @@ class DiaryDB extends Dexie {
       profiles:'id', meals:'id,date,&planId', plans:'id,date', observations:'id,mealId',
       pictures:'id', drafts:'id',
     })
+    // Legacy images keep their inline thumbnail. Avoid rewriting the whole photo diary on upgrade.
+    this.version(2).stores({thumbnails:'id',draftPictures:'id'})
   }
 }
 export const db = new DiaryDB()
+export async function pictureBytes(id:string,thumb:boolean) {
+  if(!thumb) return (await db.pictures.get(id))?.image
+  return (await db.thumbnails.get(id))?.thumb ?? (await db.pictures.get(id))?.thumb
+}
+export async function saveDraft(input:LogDraft) {
+  const {photo,...draft}=input
+  await db.transaction('rw',db.drafts,db.draftPictures,async()=>{
+    const old=await db.drafts.get('draft')
+    if (old?.photoId!==photo?.id) {
+      await db.draftPictures.clear()
+      if(photo) await db.draftPictures.put(photo)
+    }
+    await db.drafts.put({id:'draft',draft,photoId:photo?.id})
+  })
+}
+export function pendingReader() {
+  let cached: Picture|undefined
+  return async():Promise<Pending|undefined>=>{
+    const meta=await db.drafts.get('draft')
+    if(!meta?.photoId) {cached=undefined;return meta}
+    if(cached?.id!==meta.photoId) cached=await db.draftPictures.get(meta.photoId)
+    return {...meta,draft:{...meta.draft,photo:cached}}
+  }
+}
+export function discardDraft() {
+  return db.transaction('rw',db.drafts,db.draftPictures,async()=>{
+    await db.drafts.delete('draft')
+    await db.draftPictures.clear()
+  })
+}
 // Keep absent optional properties consistent between IndexedDB and JSON backups.
 function present<T extends object>(value:T):T {
   return Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined)) as T
@@ -40,7 +74,7 @@ export function changeProfile(update:(profile:Profile)=>Profile) {
 export async function saveMeal(row:Meal, photo?:Picture, editing=false) {
   const m=mealSchema.parse(row)
   if (m.date>today()) throw new Error('미래 날짜에는 식단을 추가해 주세요.')
-  return db.transaction('rw',db.meals,db.pictures,db.drafts,db.plans,async()=>{
+  return db.transaction('rw',[db.meals,db.pictures,db.thumbnails,db.drafts,db.draftPictures,db.plans],async()=>{
     const before=await db.meals.get(m.id)
     if (editing && !before) throw new Error('기록이 이미 삭제됐어요.')
     if (m.planId) {
@@ -51,20 +85,30 @@ export async function saveMeal(row:Meal, photo?:Picture, editing=false) {
         if (existing && existing.id!==m.id) throw new Error('이미 남긴 기록이에요. 달력에서 확인해 주세요.')
       }
     }
-    if (photo) await db.pictures.put(photo)
-    if (before?.photoId && before.photoId!==m.photoId) await db.pictures.delete(before.photoId)
-    if (m.photoId && !await db.pictures.get(m.photoId)) throw new Error('사진을 다시 골라 주세요.')
+    if (photo) {
+      if(photo.id!==m.photoId) throw new Error('사진을 다시 골라 주세요.')
+      await db.pictures.put({id:photo.id,image:photo.image})
+      await db.thumbnails.put({id:photo.id,thumb:photo.thumb})
+    }
+    if (before?.photoId && before.photoId!==m.photoId) {
+      await db.pictures.delete(before.photoId)
+      await db.thumbnails.delete(before.photoId)
+    }
+    if (m.photoId && !photo && !await db.pictures.where('id').equals(m.photoId).count()) throw new Error('사진을 다시 골라 주세요.')
     await db.meals.put(present(m))
-    await db.drafts.delete('draft')
+    await discardDraft()
   })
 }
 export async function deleteMeal(id:string) {
-  return db.transaction('rw',db.meals,db.pictures,db.observations,db.drafts,async()=>{
+  return db.transaction('rw',[db.meals,db.pictures,db.thumbnails,db.observations,db.drafts,db.draftPictures],async()=>{
     const row=await db.meals.get(id)
-    if(row?.photoId) await db.pictures.delete(row.photoId)
+    if(row?.photoId) {
+      await db.pictures.delete(row.photoId)
+      await db.thumbnails.delete(row.photoId)
+    }
     await db.meals.delete(id)
     await db.observations.where('mealId').equals(id).delete()
-    if((await db.drafts.get('draft'))?.draft.mealId===id) await db.drafts.delete('draft')
+    if((await db.drafts.get('draft'))?.draft.mealId===id) await discardDraft()
     // Holds persist independently until explicit consultation confirmation.
   })
 }

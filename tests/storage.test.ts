@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import {test,afterEach,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe,saveManualPlan} from '../src/data/store'
+import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe,saveManualPlan,saveDraft,discardDraft,pendingReader,pictureBytes} from '../src/data/store'
 import {today} from '../src/data/dates'
 import {recipes} from '../src/data/food'
 import {entry,buildDraft,manualEntry,openSlots} from '../src/data/planner'
@@ -91,8 +91,40 @@ test('password-encrypted backup round trip includes photos, settings, plans and 
   await restoreArchive(await openArchive(file,password))
   assert.deepEqual(await readDiary(),before)
   assert.deepEqual((await db.pictures.get(picture.id))?.image,image)
+  assert.deepEqual(await pictureBytes(picture.id,true),picture.thumb)
   await deleteMeal(row.id)
   assert.equal(await db.pictures.count(),0)
+  assert.equal(await db.thumbnails.count(),0)
+})
+test('older photos with inline thumbnails can be viewed, exported and restored',async()=>{
+  await db.pictures.put(picture)
+  await saveMeal({...row,photoId:picture.id})
+  assert.deepEqual(await pictureBytes(picture.id,true),picture.thumb)
+  const file=await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(file,password))
+  assert.equal((await db.pictures.get(picture.id))?.thumb,undefined)
+  assert.deepEqual(await pictureBytes(picture.id,true),picture.thumb)
+})
+test('typing does not duplicate a draft image and discard or saving removes temporary bytes',async()=>{
+  const draft={date,time:'02:30',name:'감자죽',foods:['감자'],tasted:{},memo:'',photo:picture,
+    exact:false,offered:'',left:'',direct:''}
+  const read=pendingReader()
+  await saveDraft(draft)
+  const first=await read()
+  assert.deepEqual(first?.draft.photo,picture)
+  await saveDraft({...draft,memo:'한 입 더'})
+  assert.equal((await db.drafts.get('draft'))?.draft.photo,undefined)
+  assert.equal((await read())?.draft.photo,first?.draft.photo)
+  assert.equal((await pendingReader()())?.draft.memo,'한 입 더')
+  assert.equal(await db.draftPictures.count(),1)
+  await discardDraft()
+  assert.equal(await read(),undefined)
+  assert.equal(await db.draftPictures.count(),0)
+  await saveDraft(draft)
+  await saveMeal({...row,photoId:picture.id},picture)
+  assert.equal(await db.draftPictures.count(),0)
+  assert.equal(await db.thumbnails.count(),1)
 })
 test('wrong password, truncated, appended and tampered backups leave earlier data untouched',async()=>{
   await saveMeal(row)

@@ -1,6 +1,8 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Sprout } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, Images, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
-import { localDay, monthGrid, shiftMonth, weekNames } from '../data/dates'
+import { dateText, localDay, monthGrid, shiftMonth, weekNames } from '../data/dates'
+import { amountText } from '../data/model'
 import { completed, firstMeals } from '../data/planner'
 import { DishArt, FoodArt, PictureView } from '../components/Common'
 import { recipeById } from '../data/food'
@@ -11,6 +13,8 @@ export function Calendar() {
   const d=localDay(day)
   const first=firstMeals(data.meals)
   const monthMeals = data.meals.filter(m=>m.date.slice(0,7)===day.slice(0,7))
+  const photos=monthMeals.filter(m=>m.photoId)
+  const [album,setAlbum]=useState(false)
   const dates=monthGrid(day)
   return <div className="calendar-layout">
     <section className="month-panel">
@@ -21,7 +25,22 @@ export function Calendar() {
           <button className="icon-button" aria-label="다음 달" onClick={()=>setDay(shiftMonth(day,1))}><ChevronRight/></button>
         </div>
       </div>
-      <div className="month-grid">
+      {(album||photos.length>0)&&<div className="segment calendar-switch">
+        <button aria-pressed={!album} onClick={()=>setAlbum(false)}><CalendarDays size={18}/>월간 달력</button>
+        <button aria-pressed={album} onClick={()=>setAlbum(true)}><Images size={18}/>사진 일기 {photos.length}</button>
+      </div>}
+      {album ? <>
+        {photos.length===0&&<p className="empty-line">이달에 사진으로 남긴 한 끼가 없어요.</p>}
+        <div className="month-album">
+          {photos.map(m=><button key={m.id} onClick={()=>{setDay(m.date);open({type:'meal',id:m.id})}}>
+            <PictureView thumb id={m.photoId}/>
+            <span className="album-stamp">{dateText(m.date,false)}</span>
+            <strong className="truncate">{m.name}</strong>
+            <small>{m.time} · {amountText(m)}</small>
+            {m.memo&&<span className="truncate">{m.memo}</span>}
+          </button>)}
+        </div>
+      </>:<><div className="month-grid">
         {weekNames.map(n=><span key={n} className="weekday">{n}</span>)}
         {dates.map(date=>{
           const meals=monthMeals.filter(m=>m.date===date)
@@ -42,6 +61,7 @@ export function Calendar() {
         })}
       </div>
       <div className="cal-key"><span><Sprout size={16}/>재료 첫 기록</span><span><i/>예정된 식단</span></div>
+      </>}
     </section>
     <section className="day-panel">
       <DayJournal calendar/>

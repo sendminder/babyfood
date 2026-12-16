@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BookHeart, CalendarPlus, Check, Clock3, Heart, Minus, Plus, Search, X } from 'lucide-react'
 import { useApp } from '../appContext'
-import { categories, conflicts, ingredientLabel, portions, recipes, type Recipe } from '../data/food'
+import { canonical, categories, conflicts, ingredientLabel, portions, recipes, type Recipe } from '../data/food'
 import { checkPlan, completed, dishProblem, eligibleNew, eligibility, entry, heldFoods } from '../data/planner'
 import { planKey, slots } from '../data/model'
 import { applyPlans, errorText } from '../data/store'
@@ -11,9 +11,16 @@ export function Recipes() {
   const [category,setCategory]=useState('전체')
   const [search,setSearch]=useState('')
   const [favorites,setFavorites]=useState(false)
+  const [familiar,setFamiliar]=useState(false)
+  const [quick,setQuick]=useState(false)
+  const [showExcluded,setShowExcluded]=useState(false)
   const {profile,open}=useApp()
+  const hasExclusions=!!(profile.held.length||profile.blocked.length)
+  const term=canonical(search).replaceAll(' ','')
   const matches=recipes.filter(r=>(!favorites||profile.favorites.includes(r.id))&&(category==='전체'||r.category===category) &&
-    [r.name,...r.foods,...r.allergens].join('').replaceAll(' ','').includes(search.replaceAll(' ','')))
+    (!quick||r.minutes<=20) && (!familiar||r.foods.every(f=>profile.known.includes(f))) &&
+    (showExcluded||!conflicts(r.foods,heldFoods(profile)).length) &&
+    [r.name,...r.foods,...r.allergens].join('').replaceAll(' ','').includes(term))
   return <div className="recipes-page">
     <div className="between page-head"><h1>레시피</h1>
       <button className="chip-button" aria-pressed={favorites} onClick={()=>setFavorites(!favorites)}><Heart size={17} fill={favorites?'currentColor':'none'}/>즐겨찾기</button>
@@ -21,11 +28,17 @@ export function Recipes() {
     <div className="search-box"><Search size={20}/><input type="search" autoComplete="off" value={search} placeholder="재료나 메뉴로 찾기" aria-label="재료나 메뉴로 찾기" onChange={e=>setSearch(e.target.value)}/>
       {search&&<button className="icon-button" aria-label="검색어 지우기" onClick={()=>setSearch('')}><X size={18}/></button>}</div>
     <div className="chips categories">{categories.map(c=><button key={c} aria-pressed={c===category} onClick={()=>setCategory(c)}>{c}</button>)}</div>
+    <div className="filters">
+      <button aria-pressed={quick} onClick={()=>setQuick(!quick)}><Check size={16}/>20분 이내</button>
+      {profile.known.length>0&&<button aria-pressed={familiar} onClick={()=>setFamiliar(!familiar)}><Check size={16}/>먹어본 재료만</button>}
+    </div>
+    {hasExclusions && <button className="text-link" aria-pressed={showExcluded} onClick={()=>setShowExcluded(!showExcluded)}>
+      {showExcluded?'제외·보류한 재료 숨기기':'제외·보류한 재료도 표시'}</button>}
     <div className="between wrap recipe-caption"><span>레시피 {matches.length}개</span>
       <button className="text-link" onClick={()=>open({type:'source'})}>조리 예시와 안전 기준</button></div>
     {matches.length?<div className="recipe-grid">{matches.map(r=><RecipeTile key={r.id} recipe={r}/>)}</div>:
       <section className="empty-state"><BookHeart/><h2>{favorites?'저장한 레시피가 없어요':'일치하는 레시피가 없어요'}</h2>
-        <button className="secondary" onClick={()=>{setSearch('');setCategory('전체');setFavorites(false)}}>전체 레시피 보기</button></section>}
+        <button className="secondary" onClick={()=>{setSearch('');setCategory('전체');setFavorites(false);setFamiliar(false);setQuick(false)}}>검색 조건 지우기</button></section>}
   </div>
 }
 
@@ -60,6 +73,7 @@ export function RecipeDetail({recipe:r}:{recipe:Recipe}) {
       </section>
       <section>
         <h3>만드는 법</h3>
+        {profile.checked&&<p className="hint">우리 아이에게 익숙한 질감 · {profile.texture}</p>}
         <ol className="recipe-steps">{r.steps.map((s,i)=><li key={s}><span>{i+1}</span><p>{s}</p></li>)}</ol>
       </section>
       <div className="info-block">

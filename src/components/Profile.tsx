@@ -17,6 +17,7 @@ export function ProfileEditor({next}:{next?:'plan'|Recipe}) {
   const set=(v:Partial<Profile>)=>setP(old=>({...old,...v}))
   const first=firstMeals(data.meals)
   const blocked:string[]=ingredientNames.filter(x=>conflicts([x],heldFoods(p)).length)
+  const pending=pendingFoods(data)
   const problem=eligibility({...p,checked:today()})
   async function save(){
     if(busy)return
@@ -61,7 +62,8 @@ export function ProfileEditor({next}:{next?:'plan'|Recipe}) {
       <span className="progress-label">2 / 2 · 이 브라우저에만 보관해요</span>
       <div><h3>먹어봤고 다시 쓰고 싶은 재료</h3>
         <p className="hint">실제로 먹은 것만 골라 주세요. 처음 시작한다면 비워 두어도 돼요. 선택은 알레르기가 없다는 뜻이 아니에요.</p>
-        <FoodPicker options={ingredientNames} selected={p.known} disabled={blocked} large onChange={known=>set({known})}/>
+        {pending.length>0&&<p className="info-block">{pending.join(' · ')} 관찰 중이에요. 재료 수첩에서 실제 섭취와 반응을 확인한 뒤 선택할 수 있어요.</p>}
+        <FoodPicker options={ingredientNames} selected={p.known} disabled={[...blocked,...pending]} large onChange={known=>set({known})}/>
       </div>
       <div><h3>식단에서 뺄 재료</h3><p className="hint">진단받았거나 피하려는 재료를 선택하세요. 표시된 재료를 포함한 메뉴는 식단에서 제외해요.</p>
         <FoodPicker options={allNames} selected={p.blocked} onChange={xs=>set({blocked:xs,known:p.known.filter(f=>!conflicts([f],xs).length)})}/>

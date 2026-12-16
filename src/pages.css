@@ -93,9 +93,18 @@
 .amount-icon{width:16px;height:16px;display:inline-block;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1.5px #cf7529;background:linear-gradient(to top,#fa9c39 var(--fill),#fff7e3 var(--fill))}
 .quick-log .amounts button{flex-direction:column;gap:5px;padding:9px 3px}
 .quick-log .amount-icon{width:19px;height:19px}
-.quiet-choice{font-size:.88rem;font-weight:600;color:var(--soft)}
+.quiet-choice{min-width:48px;font-size:.88rem;font-weight:600;color:var(--soft)}
 .quiet-choice[aria-pressed=true]{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .month-grid{margin-top:20px;grid-auto-rows:auto;text-align:center;row-gap:3px}
+.calendar-switch{margin-top:12px}
+.month-album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 13px;margin-top:20px}
+.month-album button{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  background:white;padding:7px 7px 13px;border:1px solid var(--rule);border-radius:20px;box-shadow:var(--shadow);gap:4px}
+.month-album .user-photo,.month-album .photo-placeholder{width:100%;aspect-ratio:1;border-radius:14px;margin-bottom:6px}
+.month-album .album-stamp{position:absolute;left:14px;top:14px;background:#fffdf8f5;color:var(--green);
+  padding:4px 9px;font-weight:700;font-size:.78rem;border-radius:12px}
+.month-album .truncate,.month-album small{padding-inline:5px}
+.month-album span.truncate{font-size:.91rem;color:var(--soft);font-weight:500}
 .weekday{color:var(--soft);font-size:.86rem;font-weight:600;padding-bottom:8px}
 .month-grid button,.outside{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
   font-size:.91rem;font-weight:600;padding:5px 1px;border-radius:15px;min-height:62px;gap:3px}
@@ -133,6 +142,11 @@
 .search-box:focus-within{outline:2px solid var(--green)}
 input[type=search]::-webkit-search-cancel-button{display:none}
 .categories{margin:18px 0 6px}
+.filters{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.filters button{font-size:.9rem;color:var(--soft)}
+.filters button svg{color:transparent;border:1px solid #aaa99f;width:19px;height:19px;border-radius:6px}
+.filters button[aria-pressed=true]{color:var(--green)}
+.filters button[aria-pressed=true] svg{background:var(--green);color:white;border-color:var(--green)}
 .recipe-caption{color:var(--soft);font-size:.9rem;margin-bottom:8px}
 .recipe-caption .text-link{font-size:.88rem}
 .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 14px}
@@ -226,4 +240,25 @@ input[type=search]::-webkit-search-cancel-button{display:none}
   .art-row .ingredient-art:nth-child(3){display:none}
   .shortcuts strong{font-size:.95rem}
   .food-history small{font-size:.75rem}
+}
+/* Rem-based queries respond to larger type even when the viewport does not change. */
+.journal-column,.month-panel,.discover,.recipes-page,.planner-page{container-type:inline-size}
+@container (max-width:17rem) {
+  .journal-hero{flex-direction:column-reverse;align-items:center;gap:10px;text-align:center}
+  .journal-hero img{position:static;width:42%;max-height:none;transform:none}
+  .hero-copy{align-items:center;gap:15px}
+  .hero-copy h2{font-size:1.42rem}
+  .date-head,.plan-days{flex-wrap:wrap;margin-right:0}
+  .date-head .inline,.plan-days .inline{margin-left:auto}
+  .date-head h1{font-size:1.36rem}
+  .date-title span{font-size:.9rem}
+  .date-title svg,.art-row{display:none}
+  .week-grid,.month-grid{margin-inline:calc(6px - var(--gutter))}
+  .week-grid button{padding-bottom:10px}
+  .week-grid b{font-size:.96rem}
+  .shortcuts,.recipe-grid,.feature-tiles,.month-album{grid-template-columns:minmax(0,1fr)}
+  .section-title,.local-note,.quick-tools,.plan-settings,.plan-day h3{flex-wrap:wrap}
+  .quick-log .amounts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .feature-tiles .dish-art,.recipe-grid .dish-art{max-height:220px}
+  .feature-tiles .tile-body .subtitle,.recipe-grid .tile-body .subtitle{flex-wrap:wrap}
 }

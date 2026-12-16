@@ -22,6 +22,7 @@
 .sheet-head h2{font-size:1.22rem}
 .sheet-head button{color:#565a50}
 .sheet-content{
+  container-type:inline-size;
   flex:1 1 auto;padding:21px var(--side) 24px;
   min-height:0;overflow-y:auto;overscroll-behavior:contain;
   scroll-padding-block:15px;
@@ -48,7 +49,7 @@ input,select,textarea{
   font-family:inherit;outline-offset:2px;
 }
 input:focus,select:focus,textarea:focus{outline:2px solid #54886e;outline-offset:0}
-input::placeholder,textarea::placeholder{color:#888980;font-weight:450}
+input::placeholder,textarea::placeholder{color:#71756a;font-weight:450}
 input[type=date],input[type=time]{
   appearance:none;-webkit-appearance:none;display:block;text-align:left;
   min-width:0;max-width:100%;padding-inline:10px;color:var(--ink);
@@ -166,4 +167,13 @@ input[type=checkbox]{width:21px;height:21px;min-height:0;accent-color:var(--gree
   .sheet-head h2{font-size:1.1rem}
   .sheet-footer .primary,.sheet-footer .secondary{min-height:45px}
   .sheet-content{padding-block:14px}
+}
+@container (max-width:17rem){
+  .date-fields{grid-template-columns:1fr}
+  .segment{flex-direction:column}
+  .amounts,.food-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .amounts button{flex-direction:column}
+  .between,.name-entry,.quick-head,.recipe-intro,.amount-options .between,.parts li,.stepper,.summary{flex-wrap:wrap}
+  .info-block,.inset{padding:12px}
+  .recipe-intro .flex-text{flex-basis:50%}
 }

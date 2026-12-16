@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { db, readDiary } from './store'
+import { db, pictureBytes, readDiary } from './store'
 import { mealSchema, observationSchema, planSchema, profileSchema, type Diary, type Picture } from './model'
 import { recipeById } from './food'
 
@@ -45,26 +45,32 @@ function params(header:Uint8Array<ArrayBuffer>,counter:number) {
 export async function exportArchive(password:string, progress?:(n:number)=>void) {
   supported()
   if(password.length<8) throw new Error('암호는 8자 이상으로 만들어 주세요.')
-  const {data,pictures}=await db.transaction('r',db.tables,async()=>({data:await readDiary(),pictures:await db.pictures.toArray()}))
-  const catalogue=schema.parse({format:1,created:new Date().toISOString(),...data,images:pictures.map(p=>p.id)})
+  // Snapshot IDs before reading individual immutable photos. Do not keep a second full album in memory.
+  const {data,images}=await db.transaction('r',db.tables,async()=>({data:await readDiary(),images:await db.pictures.toCollection().primaryKeys()}))
+  const catalogue=schema.parse({format:1,created:new Date().toISOString(),...data,images})
   verify(catalogue)
   const header=crypto.getRandomValues(new Uint8Array(32))
   header.set(encoder.encode(signature))
   const key=await keyFor(password,header)
   const parts:BlobPart[]=[header]
+  let bytesWritten=header.byteLength
   let counter=0
   async function pushFrame(data:ArrayBuffer) {
     const bytes=await crypto.subtle.encrypt(params(header,counter++),key,data)
     if(bytes.byteLength>16*1024*1024) throw new Error('한 항목의 크기가 백업 한도를 넘었어요.')
     const length=new Uint8Array(4)
     new DataView(length.buffer).setUint32(0,bytes.byteLength)
-    parts.push(length,bytes)
+    bytesWritten+=length.byteLength+bytes.byteLength
+    if(bytesWritten>sizeLimit) throw new Error('백업 파일이 384 MB를 넘었어요. 기존 기록은 그대로 유지됩니다.')
+    parts.push(new Blob([length,bytes]))
   }
   await pushFrame(encoder.encode(JSON.stringify(catalogue)).buffer)
-  for(const [i,p] of pictures.entries()) {
-    await pushFrame(p.image)
-    await pushFrame(p.thumb)
-    progress?.(Math.round((i+1)/pictures.length*100))
+  for(const [i,id] of images.entries()) {
+    const [image,thumb]=await Promise.all([pictureBytes(id,false),pictureBytes(id,true)])
+    if(!image||!thumb) throw new Error('도중에 사진이 바뀌었어요. 다시 백업해 주세요.')
+    await pushFrame(image)
+    await pushFrame(thumb)
+    progress?.(Math.round((i+1)/images.length*100))
   }
   const file=new Blob(parts,{type:'application/octet-stream'})
   if(file.size>sizeLimit) throw new Error('백업 파일이 384 MB를 넘었어요. 기존 기록은 그대로 유지됩니다.')
@@ -115,7 +121,8 @@ export async function restoreArchive({catalogue,pictures}:Archive) {
     await db.meals.bulkAdd(data.meals)
     await db.plans.bulkAdd(data.plans)
     await db.observations.bulkAdd(data.observations)
-    await db.pictures.bulkAdd(pictures)
+    await db.pictures.bulkAdd(pictures.map(({id,image})=>({id,image})))
+    await db.thumbnails.bulkAdd(pictures.map(({id,thumb})=>({id,thumb})))
   })
 }
 export type OpenArchive = Awaited<ReturnType<typeof openArchive>>

@@ -63,7 +63,7 @@ export type LogDraft = {
   memo:string, exact:boolean, offered:string, left:string, direct:string, photo?:Picture, removedPhoto?:boolean,
   copiedFoods?:string[],
 }
-export type Pending = {id:'draft', draft:LogDraft}
+export type Pending = {id:'draft', draft:LogDraft, photoId?:string}
 export function newId() {
   return crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16)).join('-')
 }

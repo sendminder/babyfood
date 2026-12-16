@@ -192,6 +192,11 @@ img.user-photo{object-fit:cover}
   .split-buttons>button{padding:10px 6px}
   .help-link.compact{font-size:.8rem;padding:0 5px}
 }
+@media(max-width:769px){
+  .mast{flex-wrap:wrap;height:auto;min-height:62px;padding-block:6px}
+  .header-actions{margin-left:auto}
+  :root{--nav:max(70px,2.35rem)}
+}
 @media(hover:hover) and (pointer:fine){
   .icon-button:hover,.app-nav button:not([aria-current]):hover,.chip-button:not([aria-pressed=true]):hover,.secondary:hover,.chips button:not([aria-pressed=true]):hover{background:#edf3e8}
   .primary:not(:disabled,:active):hover{filter:brightness(1.1)}

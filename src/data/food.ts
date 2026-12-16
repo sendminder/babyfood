@@ -8,14 +8,20 @@ export function spriteIndex(name:string) {
   return ingredientNames.findIndex(item=>item===name)
 }
 const aliases = new Map(Object.entries({
-  계란:'달걀', 쇠고기:'소고기', 소고기안심:'소고기', 쌀죽:'쌀', '흰쌀':'쌀', '닭가슴살':'닭고기', 콩:'대두', 유제품:'우유',밀가루:'밀', 벌꿀:'꿀',
+  계란:'달걀', 계란흰자:'달걀흰자',계란노른자:'달걀노른자',완숙계란:'달걀',완숙달걀:'달걀',
+  쇠고기:'소고기', 소고기안심:'소고기',쇠고기안심:'소고기', 쌀죽:'쌀', 흰쌀:'쌀', 닭가슴살:'닭고기',
+  콩:'대두',유제품:'우유',밀가루:'밀',벌꿀:'꿀',대구살:'대구',순두부:'두부',연두부:'두부',
 }))
 const components = new Map<string,string[]>([
   ['두부',['대두']],['요구르트',['우유']],['요거트',['우유']],['치즈',['우유']],['버터',['우유']],
   ['분유',['우유']],['대구',['생선']],['고등어',['생선']],['호두',['견과류']],['잣',['견과류']],
+  ['두유',['대두']],['플레인요거트',['우유']],['그릭요거트',['우유']],
   ['땅콩버터',['땅콩']],['달걀흰자',['달걀']],['달걀노른자',['달걀']],
 ])
-export const canonical = (s:string) => aliases.get(s.replaceAll(' ','')) ?? s.trim()
+export const canonical = (s:string) => {
+  const key=s.replace(/\s/g,'')
+  return aliases.get(key)??(allNames.includes(key)||components.has(key)?key:s.trim())
+}
 export function expandedFoods(names:string[]) {
   const result = new Set<string>()
   function add(value:string) {
@@ -29,7 +35,8 @@ export function expandedFoods(names:string[]) {
 }
 export function conflicts(names:string[], blocked:string[]) {
   const candidates = expandedFoods(names)
-  return blocked.map(canonical).filter(x=>candidates.includes(x))
+  return blocked.map(canonical).filter(x=>candidates.includes(x) ||
+    (x==='달걀흰자'||x==='달걀노른자')&&candidates.includes('달걀'))
 }
 
 const methods: Record<Ingredient, string> = {

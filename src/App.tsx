@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { BookOpen, CalendarDays, Check, CookingPot, House, Settings as SettingsIcon, X } from 'lucide-react'
 import { AppContext, type Context, type Message, type Sheet, type Tab } from './appContext'
-import { db, readDiary, errorText } from './data/store'
+import { pendingReader, readDiary, errorText } from './data/store'
 import { today } from './data/dates'
 import { type Diary, type Pending } from './data/model'
 import { Today } from './pages/Today'
@@ -94,7 +94,7 @@ export default function App() {
   useEffect(()=>{
     const error=(err:unknown)=>setFailed(errorText(err))
     const facts=liveQuery(readDiary).subscribe({next:setData,error})
-    const drafts=liveQuery(()=>db.drafts.get('draft')).subscribe({next:setPending,error})
+    const drafts=liveQuery(pendingReader()).subscribe({next:setPending,error})
     return ()=>{facts.unsubscribe();drafts.unsubscribe()}
   },[])
   useEffect(()=>{
