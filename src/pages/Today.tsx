@@ -3,7 +3,7 @@ import { CalendarDays, ChevronRight, ChevronLeft, Check, Plus, BookOpen, Sprout,
 import { useApp } from '../appContext'
 import { addDays, dateText, localDay, nowTime, weekNames, weekOf } from '../data/dates'
 import { type Amount, type Meal, type Plan, type Taste, amounts, newId } from '../data/model'
-import { checkPlan, completed, dayPlans, firstMeals, pendingFoods, heldFoods, openSlots } from '../data/planner'
+import { checkPlan, completed, dayPlans, firstMeals, pendingFoods, heldFoods, openSlots, dishProblem } from '../data/planner'
 import { deleteMeal, errorText, saveMeal } from '../data/store'
 import { conflicts, recipeById, recipes } from '../data/food'
 import { DishArt, FoodArt, FoodPicker, HelpButton, MealCard, PlanLine, Problem, RecipeTile } from '../components/Common'
@@ -148,8 +148,8 @@ function Shortcuts() {
 }
 export function Today() {
   const {open,go,profile,data}=useApp()
-  const visible=recipes.filter(r=>r.tile>=0&&!conflicts(r.foods,heldFoods(profile)).length)
-  const tops=visible.filter(r=>r.topping)
+  const visible=recipes.filter(r=>profile.checked?!dishProblem(r,profile):r.tile>=0&&!conflicts(r.foods,heldFoods(profile)).length)
+  const tops=visible.filter(r=>r.topping).sort((a,b)=>Number(a.tile<0)-Number(b.tile<0)||a.name.length-b.name.length)
   const regular=visible.filter(r=>!r.topping)
   const featured=(profile.preferToppings ? tops.concat(regular) :
     [...regular.slice(0,2),...tops,...regular.slice(2)]).slice(0,3)
@@ -166,7 +166,7 @@ export function Today() {
         <div className="section-title"><h2>한입 레시피</h2>
           <button className="text-link muted" onClick={()=>go('recipes')}>전체 보기 <ChevronRight size={16}/></button></div>
         {featured.length>0 ? <div className="feature-tiles">{featured.map(r=><RecipeTile key={r.id} recipe={r}/>)}</div>
-          : <p className="empty-line">제외 조건을 고려한 예시가 없어요.</p>}
+          : <p className="empty-line">지금 설정에서 추천할 메뉴가 없어요. 전체 보기에서 조리 예시를 살펴보세요.</p>}
       </section>
       <button className="ingredient-banner" onClick={()=>open({type:'foods'})}>
         <span className="flex-text"><strong>{intro.length?'처음 먹은 재료 살펴보기':known.length?'먹어본 재료 살펴보기':'어떤 재료를 먹어봤나요?'}</strong>

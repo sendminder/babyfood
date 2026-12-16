@@ -121,8 +121,8 @@ export function RecipeTile({recipe:r}:{recipe:Recipe}) {
     <button type="button" className="tile-body" onClick={()=>open({type:'recipe',recipe:r})}>
       <DishArt recipe={r}/>
       <strong>{r.name}</strong>
-      <span className="subtitle"><Clock3 size={14}/>{profile.kitchen?.myCooker&&supportsCooker(r)?'마이쿠커':'약 '+r.minutes+'분'}
-        <i/>{blocked?'제외 재료 포함':r.topping?'토핑 이유식':r.category==='두부·달걀'?r.foods[1]:r.category}</span>
+      <span className="subtitle"><span className="tile-time"><Clock3 size={14}/>{profile.kitchen?.myCooker&&supportsCooker(r)?'마이쿠커':'약 '+r.minutes+'분'}</span>
+        <span className={blocked?'warn-text':'tile-kind'}>{blocked?'제외 재료 포함':r.topping?'토핑 이유식':r.category==='두부·달걀'?r.foods[1]:r.category}</span></span>
     </button>
     <Favorite recipe={r}/>
   </article>

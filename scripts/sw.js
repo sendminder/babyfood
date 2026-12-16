@@ -1,6 +1,6 @@
 const prefix = 'hanip-v1-' + self.registration.scope + '-'
 const current = prefix + '__VERSION__'
-const files = /*__FILES__*/
+const files = [/*__FILES__*/]
 const urls = files.map(file=>new URL(file,self.registration.scope).href)
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(current).then(cache=>cache.addAll(urls.map(url=>new Request(url,{cache:'reload'})))))

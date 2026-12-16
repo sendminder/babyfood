@@ -10,6 +10,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:browser": "playwright test",
+    "format:check": "prettier --check src tests scripts vite.config.ts playwright.config.ts package.json",
     "validate": "npm test && npm run build"
   },
   "dependencies": {

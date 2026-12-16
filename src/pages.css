@@ -50,8 +50,10 @@
 .tile-body>.dish-art{width:100%;border-radius:18px;margin-bottom:6px}
 .tile-body>.dish-art>span{transition:scale .2s}
 .tile-body strong{font-size:1.02rem;font-weight:720;line-height:1.35;word-break:keep-all}
-.tile-body .subtitle{display:flex;align-items:center;gap:5px;font-size:.82rem;color:var(--soft);font-weight:500;overflow-wrap:anywhere}
-.tile-body .subtitle i{display:block;width:3px;height:3px;border-radius:50%;background:#aaa99a;flex:none}
+.tile-body .subtitle{display:flex;align-items:center;flex-wrap:wrap;gap:2px 5px;font-size:.82rem;color:var(--soft);font-weight:500;overflow-wrap:anywhere}
+.tile-body .tile-time,.tile-body .tile-kind{display:inline-flex;align-items:center;gap:4px}
+.tile-body .tile-kind::before{content:'';width:3px;height:3px;border-radius:50%;background:#aaa99a;flex:none}
+@media(max-width:550px){.feature-tiles .tile-kind{display:none}}
 .favorite{position:absolute;width:44px;min-height:44px;top:4px;right:4px;color:#5c5348;isolation:isolate;flex:none}
 .favorite::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#fffefaed;box-shadow:0 1px 4px #26160a0d;z-index:-1}
 .favorite[aria-pressed=true]{color:#da603c}
