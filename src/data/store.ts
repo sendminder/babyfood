@@ -1,0 +1,177 @@
+import Dexie, { type Table } from 'dexie'
+import { initialProfile, mealSchema, observationSchema, orderedMeals, planSchema, profileSchema, unique,
+  type Diary, type LogDraft, type Meal, type Observation, type Pending, type Picture, type Plan, type Profile } from './model'
+import { checkPlan, completed, openSlots } from './planner'
+import { today } from './dates'
+
+class DiaryDB extends Dexie {
+  profiles!: Table<Profile,string>
+  meals!: Table<Meal,string>
+  plans!: Table<Plan,string>
+  observations!: Table<Observation,string>
+  pictures!: Table<{id:string,image:ArrayBuffer,thumb?:ArrayBuffer},string>
+  thumbnails!: Table<{id:string,thumb:ArrayBuffer},string>
+  draftPictures!: Table<Picture,string>
+  drafts!: Table<Pending,string>
+  constructor() {
+    super('hanip-calendar')
+    this.version(1).stores({
+      profiles:'id', meals:'id,date,&planId', plans:'id,date', observations:'id,mealId',
+      pictures:'id', drafts:'id',
+    })
+    // Legacy images keep their inline thumbnail. Avoid rewriting the whole photo diary on upgrade.
+    this.version(2).stores({thumbnails:'id',draftPictures:'id'})
+  }
+}
+export const db = new DiaryDB()
+export async function pictureBytes(id:string,thumb:boolean) {
+  if(!thumb) return (await db.pictures.get(id))?.image
+  return (await db.thumbnails.get(id))?.thumb ?? (await db.pictures.get(id))?.thumb
+}
+export async function saveDraft(input:LogDraft) {
+  const {photo,...draft}=input
+  await db.transaction('rw',db.drafts,db.draftPictures,async()=>{
+    const old=await db.drafts.get('draft')
+    if (old?.photoId!==photo?.id) {
+      await db.draftPictures.clear()
+      if(photo) await db.draftPictures.put(photo)
+    }
+    await db.drafts.put({id:'draft',draft,photoId:photo?.id})
+  })
+}
+export function pendingReader() {
+  let cached: Picture|undefined
+  return async():Promise<Pending|undefined>=>{
+    const meta=await db.drafts.get('draft')
+    if(!meta?.photoId) {cached=undefined;return meta}
+    if(cached?.id!==meta.photoId) cached=await db.draftPictures.get(meta.photoId)
+    return {...meta,draft:{...meta.draft,photo:cached}}
+  }
+}
+export function discardDraft() {
+  return db.transaction('rw',db.drafts,db.draftPictures,async()=>{
+    await db.drafts.delete('draft')
+    await db.draftPictures.clear()
+  })
+}
+// Keep absent optional properties consistent between IndexedDB and JSON backups.
+function present<T extends object>(value:T):T {
+  return Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined)) as T
+}
+export async function readDiary():Promise<Diary> {
+  const [profile,meals,plans,observations]=await Promise.all([
+    db.profiles.get('home'),db.meals.toArray(),db.plans.toArray(),db.observations.toArray()
+  ])
+  return {profile:profile??initialProfile,meals:orderedMeals(meals),plans,
+    observations:observations.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))}
+}
+export function changeProfile(update:(profile:Profile)=>Profile) {
+  return db.transaction('rw',db.profiles,async()=>{
+    const current=await db.profiles.get('home')??initialProfile
+    await db.profiles.put(profileSchema.parse(update(current)))
+  })
+}
+export async function saveMeal(row:Meal, photo?:Picture, editing=false) {
+  const m=mealSchema.parse(row)
+  if (m.date>today()) throw new Error('미래 날짜에는 식단을 추가해 주세요.')
+  return db.transaction('rw',[db.meals,db.pictures,db.thumbnails,db.drafts,db.draftPictures,db.plans],async()=>{
+    const before=await db.meals.get(m.id)
+    if (editing && !before) throw new Error('기록이 이미 삭제됐어요.')
+    if (m.planId) {
+      const plan=await db.plans.get(m.planId)
+      if(!plan || plan.date!==m.date) m.planId=undefined
+      else {
+        const existing=await db.meals.where('planId').equals(m.planId).first()
+        if (existing && existing.id!==m.id) throw new Error('이미 남긴 기록이에요. 달력에서 확인해 주세요.')
+      }
+    }
+    if (photo) {
+      if(photo.id!==m.photoId) throw new Error('사진을 다시 골라 주세요.')
+      await db.pictures.put({id:photo.id,image:photo.image})
+      await db.thumbnails.put({id:photo.id,thumb:photo.thumb})
+    }
+    if (before?.photoId && before.photoId!==m.photoId) {
+      await db.pictures.delete(before.photoId)
+      await db.thumbnails.delete(before.photoId)
+    }
+    if (m.photoId && !photo && !await db.pictures.where('id').equals(m.photoId).count()) throw new Error('사진을 다시 골라 주세요.')
+    await db.meals.put(present(m))
+    await discardDraft()
+  })
+}
+export async function deleteMeal(id:string) {
+  return db.transaction('rw',[db.meals,db.pictures,db.thumbnails,db.observations,db.drafts,db.draftPictures],async()=>{
+    const row=await db.meals.get(id)
+    if(row?.photoId) {
+      await db.pictures.delete(row.photoId)
+      await db.thumbnails.delete(row.photoId)
+    }
+    await db.meals.delete(id)
+    await db.observations.where('mealId').equals(id).delete()
+    if((await db.drafts.get('draft'))?.draft.mealId===id) await discardDraft()
+    // Holds persist independently until explicit consultation confirmation.
+  })
+}
+export async function observe(row:Observation) {
+  const o=observationSchema.parse(row)
+  return db.transaction('rw',db.meals,db.observations,db.profiles,async()=>{
+    const meal=await db.meals.get(o.mealId)
+    if(!meal) throw new Error('연결된 식사 기록을 찾을 수 없어요.')
+    if(o.date+o.time<meal.date+meal.time || o.date>today()) throw new Error('식사 이후의 관찰 시각을 입력해 주세요.')
+    if (!o.suspects.every(x=>meal.foods.includes(x))) throw new Error('식사에 포함된 재료인지 확인해 주세요.')
+    if (o.status==='이상 반응 의심') {
+      const p=await db.profiles.get('home')??initialProfile
+      await db.profiles.put({...p, held:unique([...p.held,...o.suspects]), uncertainReaction:p.uncertainReaction || !o.suspects.length})
+    }
+    await db.observations.put(o)
+  })
+}
+export function saveManualPlan(input:Plan,editing?:Plan) {
+  const plan=planSchema.parse(input)
+  return db.transaction('rw',db.profiles,db.plans,db.meals,db.observations,async()=>{
+    const d=await readDiary()
+    if (!plan.manual || plan.date<today()) throw new Error('날짜와 메뉴를 확인해 주세요.')
+    if(editing) {
+      const old=d.plans.find(p=>p.id===editing.id)
+      if(!old?.manual || completed(old,d.meals) || old.name!==editing.name || old.foods.join('|')!==editing.foods.join('|')) {
+        throw new Error('끼니가 변경됐어요. 식단을 다시 확인해 주세요.')
+      }
+    }
+    if (!openSlots(d,plan.date,editing?.id).includes(plan.slot)) throw new Error('이미 정한 끼니예요. 빈자리를 골라 주세요.')
+    const reason=checkPlan(plan,d)
+    if(reason) throw new Error(reason)
+    if(editing && editing.id!==plan.id) await db.plans.delete(editing.id)
+    await db.plans.put(plan)
+  })
+}
+export function applyPlans(rows:Plan[], replaceLocked=false) {
+  return db.transaction('rw',db.profiles,db.plans,db.meals,db.observations,async()=>{
+    const d=await readDiary()
+    for(const input of rows) {
+      const plan=planSchema.parse(input)
+      const old=d.plans.find(p=>p.id===plan.id)
+      if (plan.manual || old?.manual) throw new Error('직접 정한 메뉴는 자동으로 교체하지 않아요.')
+      if (plan.date<today() || plan.slot>=d.profile.count) throw new Error('날짜와 끼니 수를 다시 확인해 주세요.')
+      if (old && (completed(old,d.meals) || (old.locked && !replaceLocked))) throw new Error('기록했거나 고정한 끼니는 바꿀 수 없어요.')
+      const reason=checkPlan(plan,d)
+      if (reason) throw new Error(reason)
+      if (plan.first && d.plans.some(p=>p.id!==plan.id && p.date>=today() && p.first && !d.profile.known.includes(p.first) && !completed(p,d.meals))) {
+        throw new Error('예정된 첫 재료가 있어요. 한 번에 한 가지만 골라 주세요.')
+      }
+      d.plans=d.plans.filter(p=>p.id!==plan.id).concat(plan)
+      await db.plans.put(present(plan))
+    }
+  })
+}
+export function clearData() {
+  return db.transaction('rw',db.tables, async()=> {
+    for(const table of db.tables) await table.clear()
+  })
+}
+export function errorText(error:unknown) {
+  if(error instanceof Error) {
+    if(error.name==='QuotaExceededError'||/quota/i.test(error.message)) return '저장 공간이 부족해요. 사진 없이 다시 시도하거나 백업해 주세요.'
+    if(/[\uac00-\ud7a3]/.test(error.message) && error.message.length<160) return error.message
+  }
+  return '저장하지 못했어요. 이 브라우저의 저장 공간과 권한을 확인해 주세요.'
+}
