@@ -1,5 +1,5 @@
 import { addDays } from './dates'
-import { canonical, conflicts, ingredientNames, recipeById, recipes, type Recipe } from './food'
+import { canonical, conflicts, expandedFoods, ingredientNames, portions, recipeById, recipes, type Recipe } from './food'
 import { isEaten, planKey, unique, type Diary, type Meal, type Plan, type Profile } from './model'
 
 export function firstMeals(meals:Meal[]) {
@@ -12,6 +12,24 @@ export function firstMeals(meals:Meal[]) {
     }
   }
   return map
+}
+// Group only explicitly selected ingredients. Titles and photographs do not establish exposure.
+export function allergenHistory(d:Diary) {
+  const groups=['달걀','대두','우유','밀','땅콩','견과류','참깨','생선','새우','게','조개류']
+  const first=firstMeals(d.meals)
+  const known=expandedFoods(d.profile.known)
+  const held=expandedFoods(d.profile.held)
+  const blocked=expandedFoods(d.profile.blocked)
+  const pending=expandedFoods(pendingFoods(d))
+  return groups.map(name=>{
+    const match=[...first.entries()].filter(([food])=>expandedFoods([food]).includes(name))
+      .sort(([,a],[,b])=>(a.date+a.time).localeCompare(b.date+b.time))[0]
+    const [food,meal]=match??[]
+    const status=held.includes(name)?'상담 전 보류':blocked.includes(name)?'식단 제외':
+      pending.includes(name)?(meal?'관찰 중':'섭취 미확인'):meal?'먹은 기록 있음':
+      known.includes(name)?'이전에 먹어봄':'섭취 기록 없음'
+    return {name,food,meal,status}
+  })
 }
 export function eligibility(p:Profile) {
   if (!p.checked || p.age==='모름') return '월령과 이유식 준비 상태를 먼저 확인해 주세요.'
@@ -57,6 +75,7 @@ export function checkPlan(plan:Plan,d:Diary) {
   }
   const r=recipeById(plan.recipeId)
   if(!r || r.foods.join('|')!==plan.foods.join('|') || plan.name !== r.name) return '식단 구성을 다시 확인해 주세요.'
+  if(plan.unitGrams!==undefined&&!portions(r,1,plan.unitGrams).length) return '한 끼에 쓸 재료가 각각 1 g 이상이 되도록 분량을 늘려 주세요.'
   const reason=dishProblem(r,d.profile,plan.first)
   if (reason) return reason
   if (plan.first && !d.profile.known.includes(plan.first)) {
@@ -98,7 +117,7 @@ export function otherChoices(plan:Plan,d:Diary) {
 }
 
 export type PlanDraft={ plans:Plan[], missing:number, skipped:number, problem:string }
-export function buildDraft(data:Diary, start:string, requested?:string, round=0, useStock:string[]=[]):PlanDraft {
+export function buildDraft(data:Diary, start:string, requested?:string, round=0, useStock:string[]=[],preferToppings=!!data.profile.preferToppings):PlanDraft {
   const {profile:p}=data
   const problem=eligibility(p)
   const blank={plans:[],missing:0,skipped:0}
@@ -106,8 +125,12 @@ export function buildDraft(data:Diary, start:string, requested?:string, round=0,
   if (requested && !eligibleNew(data,undefined,start).some(x=>x===requested)) {
     return {...blank,problem:'새 재료 선택을 다시 확인해 주세요.'}
   }
-  const familiar=recipes.filter(r=>!dishProblem(r,p))
-  const intro=recipes.filter(r=>r.foods.some(f=>f===requested) && !dishProblem(r,p,requested))
+  const pickStyle=(items:Recipe[])=>{
+    const preferred=items.filter(r=>Boolean(r.topping)===preferToppings)
+    return preferred.length ? preferred : items
+  }
+  const familiar=pickStyle(recipes.filter(r=>!dishProblem(r,p)))
+  const intro=pickStyle(recipes.filter(r=>r.foods.some(f=>f===requested) && !dishProblem(r,p,requested)))
   const result:Plan[]=[]
   const previous=data.meals.filter(m=>m.date<start && isEaten(m)).slice(0,5).map(m=>m.recipeId)
   let first=requested, missing=0, skipped=0
@@ -131,6 +154,8 @@ export function buildDraft(data:Diary, start:string, requested?:string, round=0,
       const recent=[...result.map(r=>r.recipeId).reverse(),...previous]
       const score=(r:Recipe)=>{
         let value = (r.iron&&!hasIron ? 7 : 0) + (r.foods.length>1?10:0)
+        if(first && r.foods.length===2)value+=3
+        if(!first && r.foods.length>=3)value+=3
         if (r.foods.some(f=>useStock.includes(f))) value+=5
         if (recent[0]===r.id) value-=24
         if (recent.slice(1,5).includes(r.id)) value-=8

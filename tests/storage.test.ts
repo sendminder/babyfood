@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto'
 import {test,afterEach,after} from 'node:test'
 import assert from 'node:assert/strict'
-import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe,saveManualPlan,saveDraft,discardDraft,pendingReader,pictureBytes} from '../src/data/store'
+import {db,clearData,readDiary,saveMeal,changeProfile,deleteMeal,applyPlans,observe,deleteObservation,saveManualPlan,saveDraft,discardDraft,pendingReader,pictureBytes} from '../src/data/store'
 import {today} from '../src/data/dates'
+import {savePlanServing} from '../src/data/store'
 import {recipes} from '../src/data/food'
 import {entry,buildDraft,manualEntry,openSlots} from '../src/data/planner'
 import {type Meal} from '../src/data/model'
@@ -44,6 +45,23 @@ test('a late unknown reaction halts automatic menu suggestions',async()=>{
   const d=await readDiary()
   assert.ok(d.profile.uncertainReaction)
   assert.deepEqual(buildDraft(d,date).plans,[])
+})
+test('observation corrections preserve chronology, meal references and consultation holds',async()=>{
+  await saveMeal(row)
+  const note={id:'o1',mealId:row.id,status:'이상 반응 의심' as const,suspects:['소고기'],symptoms:[],date,time:'00:20',memo:''}
+  await observe(note)
+  await assert.rejects(saveMeal({...row,time:'00:22'},undefined,true),/관찰 시각/)
+  await assert.rejects(saveMeal({...row,foods:['쌀'],eaten:['쌀']},undefined,true),/의심한 재료/)
+  await observe({...note,memo:'정정',time:'00:40'},true)
+  await saveMeal({...row,time:'00:22'},undefined,true)
+  assert.equal(await db.observations.count(),1)
+  assert.equal((await db.observations.get(note.id))?.memo,'정정')
+  await deleteObservation(note)
+  await assert.rejects(observe(note,true))
+  const d=await readDiary()
+  assert.equal(d.observations.length,0)
+  assert.equal(d.meals.length,1)
+  assert.deepEqual(d.profile.held,['소고기'])
 })
 test('an invalid item rolls back the whole plan batch',async()=>{
   await setup()
@@ -136,4 +154,25 @@ test('wrong password, truncated, appended and tampered backups leave earlier dat
     await assert.rejects(openArchive(bad,password))
   }
   assert.equal((await readDiary()).meals[0].memo,row.memo)
+})
+
+test('serving changes, saved cooker values and topping preferences survive backup without changing intake',async()=>{
+  await setup()
+  const plan=entry(date,1,recipes[0])
+  await changeProfile(p=>({...p,kitchen:{myCooker:true,mode:'테스트',cookedGrams:460,servingGrams:60,cubeGrams:15}}))
+  await applyPlans([plan],false,true)
+  await assert.rejects(savePlanServing(plan,1))
+  await savePlanServing(plan,40)
+  await assert.rejects(savePlanServing(plan,45))
+  const saved=await readDiary()
+  assert.equal(saved.plans[0].unitGrams,40)
+  assert.equal(saved.profile.preferToppings,true)
+  assert.equal(saved.meals.length,0)
+  const file=await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(file,password))
+  assert.deepEqual(await readDiary(),saved)
+  await saveMeal({...row,planId:plan.id})
+  assert.equal((await readDiary()).meals[0].grams,undefined)
+  await assert.rejects(savePlanServing(saved.plans[0],50))
 })

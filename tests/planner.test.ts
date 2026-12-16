@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {addDays,monthGrid,shiftMonth,weekOf} from '../src/data/dates'
 import {conflicts,expandedFoods,portions,recipes,ingredientNames} from '../src/data/food'
-import {buildDraft,eligibleNew,dishProblem,firstMeals,checkPlan,entry,otherChoices,pendingFoods} from '../src/data/planner'
+import {allergenHistory,buildDraft,eligibleNew,dishProblem,firstMeals,checkPlan,entry,otherChoices,pendingFoods} from '../src/data/planner'
 import {initialProfile,exactAmount,mealSchema, type Diary,type Meal,type Profile} from '../src/data/model'
 
 const day='2026-12-14'
@@ -47,6 +47,16 @@ test('only earliest confirmed meal is a first, including after a date correction
   assert.equal(firstMeals([next,carrot]).get('당근')?.id,'a')
   assert.equal(firstMeals([next,{...carrot,date:addDays(day,3)}]).get('당근')?.id,'b')
 })
+test('allergen notes distinguish a linked source, an unconfirmed taste and an ingredient in a title',()=>{
+  const d=sample({known:['쌀'],held:['두부']})
+  d.meals=[{...carrot,name:'우유와 달걀',foods:['두부','달걀','대구'],eaten:['두부'],unsure:['달걀']}]
+  const row=(food:string)=>allergenHistory(d).find(x=>x.name===food)!
+  assert.equal(row('대두').status,'상담 전 보류')
+  assert.equal(row('대두').food,'두부')
+  assert.equal(row('달걀').status,'섭취 미확인')
+  assert.equal(row('생선').meal,undefined)
+  assert.equal(row('우유').status,'섭취 기록 없음')
+})
 test('age, readiness, missing details, referral and unknown reactions stop drafts',()=>{
   for(const flag of [{age:'6개월 미만'},{age:'12개월 이상'},{ready:'unsure'},{ready:'no'},{risk:'consult'},
     {risk:'unknown'},{risk:'individual'},{checked:''},{uncertainReaction:true}] as Partial<Profile>[]) {
@@ -71,6 +81,18 @@ test('aliases, dairy, soy, egg, fish and unknown catalogue references',()=>{
   assert.ok(dishProblem({...recipes[0],id:'not-in-catalogue'},d.profile))
   assert.ok(dishProblem({...recipes[0],foods:['쌀']},d.profile))
   assert.ok(checkPlan({...entry(day,0,recipes[0]),foods:['쌀']},d))
+})
+test('one familiar rice base can be paired with exactly one chosen food, respecting derived exclusions',()=>{
+  const d=sample({known:['쌀']})
+  for(const ingredient of ['달걀','두부','대구','소고기','닭고기']) {
+    const draft=buildDraft(d,day,ingredient)
+    assert.equal(draft.problem,'')
+    assert.deepEqual(draft.plans[0].foods,['쌀',ingredient])
+    assert.equal(draft.plans[0].first,ingredient)
+    assert.ok(draft.plans.slice(1).every(p=>p.foods.length===1&&p.foods[0]==='쌀'))
+  }
+  d.profile.blocked=['대두','생선','달걀']
+  for(const ingredient of ['두부','대구','달걀'])assert.ok(buildDraft(d,day,ingredient).problem)
 })
 test('blocking after planning invalidates even a locked meal and replacement list',()=>{
   const d=sample()
@@ -98,6 +120,19 @@ test('preparation weights and consumption remain separate',()=>{
   assert.deepEqual(exactAmount('10','10',''),{grams:0,offered:10,left:10})
   assert.deepEqual(exactAmount('','','23'),{grams:23})
   for(const [a,b,c] of [['','',''],['20','30',''],['120','',''],['100','-1',''],['','','1.5'],['','','-10']]) assert.equal(exactAmount(a,b,c),undefined)
+})
+test('whole gram portions retain the selected total for every recipe and batch size',()=>{
+  for(const recipe of recipes) for(const grams of [33,57,80,115,147,237]) for(let count=1;count<=8;count++){
+    const parts=portions(recipe,count,grams)
+    const base=recipe.ingredients.reduce((sum,p)=>sum+p.grams,0)
+    assert.deepEqual(parts.map(p=>p.name),recipe.foods)
+    assert.equal(parts.reduce((sum,p)=>sum+p.grams,0),grams*count)
+    parts.forEach((part,i)=>{
+      assert.ok(Number.isInteger(part.grams)&&part.grams>0)
+      assert.ok(Math.abs(part.grams-grams*count*recipe.ingredients[i].grams/base)<1)
+    })
+  }
+  for(const invalid of [0,-1,NaN,1,1.6,10000])assert.deepEqual(portions(recipes[0],1,invalid),[])
 })
 test('local dates cross years, Sundays and leap months without drifting',()=>{
   assert.equal(addDays('2026-12-31',1),'2027-01-01')

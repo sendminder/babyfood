@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { BookOpen, Check, ChevronRight, Plus } from 'lucide-react'
 import { useApp } from '../appContext'
 import { validDay } from '../data/dates'
-import { allNames, canonical, ingredientNames, recipes } from '../data/food'
+import { allNames, canonical, conflicts, ingredientNames, recipes } from '../data/food'
 import { slots, unique, type Plan } from '../data/model'
-import { checkPlan, dishProblem, eligibleNew, eligibility, manualEntry, openSlots } from '../data/planner'
+import { checkPlan, dishProblem, eligibleNew, eligibility, heldFoods, manualEntry, openSlots } from '../data/planner'
 import { errorText, saveManualPlan } from '../data/store'
 import { DishArt, FoodPicker, Problem, SheetFrame } from './Common'
 
@@ -27,6 +27,7 @@ export function MenuEditor({day,editing}:{day:string,editing?:Plan}) {
   const choices=showRecipes?recipes.filter(r=>!dishProblem(r,profile,r.foods.find(f=>possible.includes(f)))):[]
   const allowRecipes=!editing && !eligibility(profile) && slot<profile.count
   const recent=unique(data.meals.map(m=>m.name)).slice(0,4).map(x=>data.meals.find(m=>m.name===x)!)
+    .filter(m=>!conflicts(m.foods,heldFoods(profile)).length)
   function addFood(){
     const food=canonical(custom)
     if(!food || ['__proto__','constructor','prototype'].includes(food))return

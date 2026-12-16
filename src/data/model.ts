@@ -19,12 +19,24 @@ const foods = z.array(food).max(150)
 const title = z.string().trim().min(1).max(100)
 const note = z.string().max(1500)
 const grams = z.number().int().min(0).max(5000)
+const kitchenNumber=z.number().int().min(1).max(9999)
+export const kitchenSchema=z.object({
+  myCooker:z.boolean(),
+  mode:z.string().max(32).optional(),
+  riceState:z.enum(['생쌀','불린 쌀','밥','기타']).optional(),
+  riceGrams:kitchenNumber.optional(), waterMl:kitchenNumber.optional(), minutes:kitchenNumber.optional(),
+  cookedGrams:kitchenNumber.optional(), servingGrams:kitchenNumber.optional(), note:z.string().max(300).optional(),
+  cubeGrams:z.number().int().positive().max(999).optional(),
+})
+export type Kitchen=z.infer<typeof kitchenSchema>
 export const profileSchema = z.object({
   id: z.literal('home'), nickname: z.string().max(18), age: z.enum(ages),
   ready: z.enum(['yes','no','unsure']), texture: z.enum(textures), count: z.number().int().min(1).max(3),
   risk: z.enum(['unknown','none','consult','individual']), checked: z.union([date,z.literal('')]),
   known: foods, prior: foods.default([]), blocked: foods, held: foods, uncertainReaction: z.boolean(),
   favorites: z.array(id).max(200),
+  kitchen:kitchenSchema.optional(),preferToppings:z.boolean().optional(),
+  prepChecklist:z.array(z.object({key:z.string().max(2400),done:z.array(z.string().max(40)).max(40)})).max(3).optional(),
 })
 export type Profile = z.infer<typeof profileSchema>
 export const initialProfile: Profile = {
@@ -44,9 +56,9 @@ export type Meal = z.infer<typeof mealSchema>
 export const planSchema = z.object({
   id, date, slot:z.number().int().min(0).max(2), name:title, foods,
   recipeId:id.optional(), first:food.optional(), locked:z.boolean(), reason:z.string().max(240),
-  manual:z.literal(true).optional(),
+  manual:z.literal(true).optional(), unitGrams:kitchenNumber.optional(),
 }).refine(p=>p.id === planKey(p.date,p.slot) && (!p.first || p.foods.includes(p.first)) &&
-  (p.manual ? !p.recipeId && !p.first && p.locked : Boolean(p.recipeId)))
+  (p.manual ? !p.recipeId && !p.first && !p.unitGrams && p.locked : Boolean(p.recipeId)))
 export type Plan = z.infer<typeof planSchema>
 export const planKey = (day:string,slot:number) => day + ':' + slot
 export const observationSchema = z.object({

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { BookHeart, CalendarPlus, Check, Clock3, Heart, Minus, Plus, Search, X } from 'lucide-react'
-import { useApp } from '../appContext'
-import { canonical, categories, conflicts, ingredientLabel, portions, recipes, type Recipe } from '../data/food'
+import { useApp, type PortionChoice } from '../appContext'
+import { canonical, categories, conflicts, ingredientLabel, portions, recipeWeight, recipes, type Recipe } from '../data/food'
 import { checkPlan, completed, dishProblem, eligibleNew, eligibility, entry, heldFoods } from '../data/planner'
-import { planKey, slots } from '../data/model'
-import { applyPlans, errorText } from '../data/store'
+import { planKey, slots, type Plan } from '../data/model'
+import { applyPlans, changeProfile, errorText, savePlanServing } from '../data/store'
+import { bowlWeight, cookerSteps, matchesRecipe, supportsCooker } from '../data/kitchen'
+import { BaseGuide, CookerBanner, CubeCalculator } from '../components/Cooker'
 import { DishArt, Favorite, FoodArt, Problem, RecipeTile, SheetFrame } from '../components/Common'
 
 export function Recipes() {
@@ -14,22 +16,30 @@ export function Recipes() {
   const [familiar,setFamiliar]=useState(false)
   const [quick,setQuick]=useState(false)
   const [showExcluded,setShowExcluded]=useState(false)
+  const [style,setStyle]=useState('전체')
   const {profile,open}=useApp()
   const hasExclusions=!!(profile.held.length||profile.blocked.length)
   const term=canonical(search).replaceAll(' ','')
-  const matches=recipes.filter(r=>(!favorites||profile.favorites.includes(r.id))&&(category==='전체'||r.category===category) &&
-    (!quick||r.minutes<=20) && (!familiar||r.foods.every(f=>profile.known.includes(f))) &&
+  const matches=recipes.filter(r=>(style==='전체'||(style==='토핑 이유식')===!!r.topping)&&
+    (!favorites||profile.favorites.includes(r.id))&&(category==='전체'||r.category===category) &&
+    (!quick||(r.minutes<=20&&!(profile.kitchen?.myCooker&&supportsCooker(r)))) && (!familiar||r.foods.every(f=>profile.known.includes(f))) &&
     (showExcluded||!conflicts(r.foods,heldFoods(profile)).length) &&
-    [r.name,...r.foods,...r.allergens].join('').replaceAll(' ','').includes(term))
+    matchesRecipe(r,term))
   return <div className="recipes-page">
     <div className="between page-head"><h1>레시피</h1>
       <button className="chip-button" aria-pressed={favorites} onClick={()=>setFavorites(!favorites)}><Heart size={17} fill={favorites?'currentColor':'none'}/>즐겨찾기</button>
     </div>
     <div className="search-box"><Search size={20}/><input type="search" autoComplete="off" value={search} placeholder="재료나 메뉴로 찾기" aria-label="재료나 메뉴로 찾기" onChange={e=>setSearch(e.target.value)}/>
       {search&&<button className="icon-button" aria-label="검색어 지우기" onClick={()=>setSearch('')}><X size={18}/></button>}</div>
-    <div className="chips categories">{categories.map(c=><button key={c} aria-pressed={c===category} onClick={()=>setCategory(c)}>{c}</button>)}</div>
+    <div className="segment recipe-methods">{['전체','죽·퓌레','토핑 이유식'].map(s=>
+      <button key={s} aria-pressed={style===s} onClick={()=>{setStyle(s);setCategory('전체');setQuick(false)}}>{s}</button>)}</div>
+    <CookerBanner/>
     <div className="filters">
-      <button aria-pressed={quick} onClick={()=>setQuick(!quick)}><Check size={16}/>20분 이내</button>
+      <select aria-label="재료 분류" value={category} onChange={e=>setCategory(e.target.value)}>
+        {categories.filter(c=>style!=='토핑 이유식'||!['채소·과일','한 재료'].includes(c)).map(c=>
+          <option key={c} value={c}>{c==='전체'?'모든 재료':c}</option>)}
+      </select>
+      {style!=='토핑 이유식'&&<button aria-pressed={quick} onClick={()=>setQuick(!quick)}><Check size={16}/>20분 이내</button>}
       {profile.known.length>0&&<button aria-pressed={familiar} onClick={()=>setFamiliar(!familiar)}><Check size={16}/>먹어본 재료만</button>}
     </div>
     {hasExclusions && <button className="text-link" aria-pressed={showExcluded} onClick={()=>setShowExcluded(!showExcluded)}>
@@ -38,43 +48,99 @@ export function Recipes() {
       <button className="text-link" onClick={()=>open({type:'source'})}>조리 예시와 안전 기준</button></div>
     {matches.length?<div className="recipe-grid">{matches.map(r=><RecipeTile key={r.id} recipe={r}/>)}</div>:
       <section className="empty-state"><BookHeart/><h2>{favorites?'저장한 레시피가 없어요':'일치하는 레시피가 없어요'}</h2>
-        <button className="secondary" onClick={()=>{setSearch('');setCategory('전체');setFavorites(false);setFamiliar(false);setQuick(false)}}>검색 조건 지우기</button></section>}
+        <button className="secondary" onClick={()=>{setStyle('전체');setSearch('');setCategory('전체');setFavorites(false);setFamiliar(false);setQuick(false)}}>검색 조건 지우기</button></section>}
   </div>
 }
 
-export function RecipeDetail({recipe:r}:{recipe:Recipe}) {
-  const {profile,portions:counts,setPortion,open,log}=useApp()
-  const count=counts[r.id]??1
-  const ingredients=portions(r,count)
+export function RecipeDetail({recipe:r,plan}:{recipe:Recipe,plan?:Plan}) {
+  const {profile,portions:counts,setPortion,open,log,notify,close,current,data}=useApp()
+  const [localChoice,setLocalChoice]=useState<PortionChoice>({count:1,grams:plan?.unitGrams?.toString()})
+  const {count,grams}=plan?localChoice:counts[r.id]??{count:1}
+  const updatePortion=(value:PortionChoice)=>plan?setLocalChoice(value):setPortion(r.id,value)
+  const base=recipeWeight(r)
+  const unit=grams===undefined ? base : /^\d{1,4}$/.test(grams) ? Number(grams) : NaN
+  const ingredients=portions(r,count,unit)
+  const unitGrams=unit===base?undefined:unit
+  const canPlan=portions(r,1,unit).length>0
+  const changed=plan&&unit!==(plan.unitGrams??base)
+  const [issue,setIssue]=useState('')
+  const [saving,setSaving]=useState(false)
+  const [planError,setPlanError]=useState('')
+  const withCooker=supportsCooker(r)&&!!profile.kitchen?.myCooker
+  const steps=withCooker ? [...cookerSteps,...r.steps.slice(1)] : r.steps
+  async function changeTool(myCooker:boolean){
+    try {await changeProfile(p=>({...p,kitchen:{...p.kitchen,myCooker}}));setIssue('')}
+    catch(e){setIssue(errorText(e))}
+  }
   const excluded=conflicts(r.foods,heldFoods(profile))
   const total=ingredients.reduce((n,x)=>n+x.grams,0)
-  return <SheetFrame title="레시피" footer={<div className="split-buttons">
-    <button className="secondary" onClick={()=>log({recipe:r})}>먹은 기록 남기기</button>
-    <button className="primary" disabled={!!excluded.length} onClick={()=>open(!profile.checked?{type:'profile',next:r}:{type:'schedule',recipe:r})}><CalendarPlus size={17}/>식단에 담기</button>
-  </div>}>
+  async function saveServing(){
+    if(!plan||saving||!canPlan)return
+    setSaving(true)
+    try {
+      await savePlanServing(plan,unitGrams)
+      close()
+      notify('한 끼 준비량을 저장했어요')
+    } catch(error){setPlanError(errorText(error))}finally{setSaving(false)}
+  }
+  return <SheetFrame title={r.topping?'토핑 이유식':'레시피'} footer={<>
+    <Problem text={planError}/>
+    {changed?<button className="primary full" disabled={saving||!canPlan||!!checkPlan(plan,data)} onClick={saveServing}>
+       <Check size={17}/>{canPlan?'이 끼니에 '+unit+' g 적용':'한 끼 분량 확인'}</button>:
+    <div className={plan&&plan.date>current?'button-stack':'split-buttons'}>
+      {(!plan||plan.date<=current)&&<button className="secondary" onClick={()=>log(plan?{plan}:{recipe:r})}>먹은 기록 남기기</button>}
+      <button className="primary" disabled={!!excluded.length||!canPlan} onClick={()=>open(!profile.checked?{type:'profile',next:r,unitGrams}:{type:'schedule',recipe:r,unitGrams})}><CalendarPlus size={17}/>{plan?'다른 끼니에 담기':'식단에 담기'}</button>
+    </div>}
+  </>}>
     <div className="stack recipe-content">
       <div className="recipe-intro"><DishArt recipe={r}/>
         <div className="flex-text">
-          <span className="caption"><Clock3 size={15}/>약 {r.minutes}분 · 조리 예시</span>
+          <span className="caption"><Clock3 size={15}/>{withCooker?'기기 시간 확인':'약 '+r.minutes+'분'} · 조리 예시</span>
           <h2>{r.name}</h2>
           <p>{r.allergens.length?'확인할 재료 · '+r.allergens.join(', '):'모든 원재료를 확인해 주세요.'}</p>
         </div><Favorite recipe={r}/>
       </div>
+      {supportsCooker(r)&&<section className="tool-choice"><h3>쌀죽 베이스 준비</h3>
+        <div className="segment"><button aria-pressed={!withCooker} onClick={()=>changeTool(false)}>일반 조리</button>
+          <button aria-pressed={withCooker} onClick={()=>changeTool(true)}>마이쿠커</button></div>
+        <Problem text={issue}/>
+        {withCooker&&ingredients[0]&&<BaseGuide grams={ingredients[0].grams} count={count}/>}
+      </section>}
       {excluded.length>0&&<Problem text={'제외·보류 중인 재료가 있어요. '+excluded.join(', ')}/>}
+      {!excluded.length&&r.allergens.length>0 && r.foods.some(f=>!profile.known.includes(f)) &&
+        <p className="info-block">처음 먹는 식품은 한 번에 하나씩 소개해요. 아래 조리 분량은 알레르기 검사나 첫 섭취량 기준으로 쓰지 마세요.</p>}
       <section className="portion-block">
         <div className="between wrap"><h3>만들 분량</h3>
-          <div className="stepper"><button aria-label="1회분 줄이기" disabled={count<=1} onClick={()=>setPortion(r.id,count-1)}><Minus size={18}/></button>
+          <div className="stepper"><button aria-label="1회분 줄이기" disabled={count<=1} onClick={()=>updatePortion({count:count-1,grams})}><Minus size={18}/></button>
             <b aria-live="polite">{count}회분</b>
-            <button aria-label="1회분 늘리기" disabled={count>=8} onClick={()=>setPortion(r.id,count+1)}><Plus size={18}/></button></div>
+            <button aria-label="1회분 늘리기" disabled={count>=8} onClick={()=>updatePortion({count:count+1,grams})}><Plus size={18}/></button></div>
         </div>
-        <p className="hint">손질·조리 후의 무게예요. 아이가 먹을 목표량은 없어요.</p>
-        <ul className="parts">{ingredients.map(x=><li key={x.name}><FoodArt food={x.name}/>{ingredientLabel(x.name)}<b>{x.grams} g</b></li>)}</ul>
-        <div className="between summary"><strong>재료 합계</strong><strong>{total} g</strong></div>
+        <div className="between wrap portion-unit">
+          {grams===undefined ? <><span>한 번에 준비할 양 · {base} g</span>
+            <button className="text-link" onClick={()=>updatePortion({count,grams:String(base)})}>g으로 조절</button></>:
+            <><label>한 번에 준비할 양 (g)<input type="text" inputMode="numeric" maxLength={4}
+              value={grams} onFocus={e=>e.target.select()} onChange={e=>updatePortion({count,grams:e.target.value})}/></label>
+              <button className="text-link" onClick={()=>updatePortion({count})}>기본량으로</button></>}
+        </div>
+        <p className="hint">손질·조리한 재료의 무게예요. 먹는 양은 아이의 배고픔과 포만 신호에 맞춰 주세요.</p>
+        {!!ingredients.length&&!canPlan&&<Problem text="식단에 담으려면 한 끼에 쓸 각 재료가 1 g 이상이어야 해요."/>}
+        {!ingredients.length ? <Problem text={!unit?'준비할 양을 양의 정수로 입력해 주세요.':'1 g 미만인 재료가 있어요. 만들 분량을 늘려 주세요.'}/>:
+        <><ul className="parts">{ingredients.map((x,i)=><li key={x.name}>
+          <FoodArt food={x.name}/>
+          <span className="flex-text">
+            {r.topping&&<small>{i?'토핑 '+i:'베이스'}</small>}
+            {ingredientLabel(x.name)}
+          </span>
+          <span className="part-amount"><b>{x.grams} g</b>{count>1&&<small>한 끼 {bowlWeight(x.grams,count)}</small>}</span>
+        </li>)}</ul>
+        <div className="between summary" aria-live="polite"><strong>재료 합계</strong><strong>{total} g</strong></div>
+        {grams!==undefined&&<p className="hint">재료량을 1 g 단위로 맞췄어요. 농도를 맞출 물은 제외했어요.</p>}
+        {r.topping&&<CubeCalculator parts={ingredients.slice(1)}/>}</>}
       </section>
       <section>
         <h3>만드는 법</h3>
         {profile.checked&&<p className="hint">우리 아이에게 익숙한 질감 · {profile.texture}</p>}
-        <ol className="recipe-steps">{r.steps.map((s,i)=><li key={s}><span>{i+1}</span><p>{s}</p></li>)}</ol>
+        <ol className="recipe-steps">{steps.map((s,i)=><li key={s}><span>{i+1}</span><p>{s}</p></li>)}</ol>
       </section>
       <div className="info-block">
         <strong>준비할 때 기억해 주세요</strong>
@@ -87,7 +153,7 @@ export function RecipeDetail({recipe:r}:{recipe:Recipe}) {
   </SheetFrame>
 }
 
-export function Schedule({recipe:r,day:given,slot:slotGiven}:{recipe:Recipe,day?:string,slot?:number}) {
+export function Schedule({recipe:r,day:given,slot:slotGiven,unitGrams}:{recipe:Recipe,day?:string,slot?:number,unitGrams?:number}) {
   const {current,data,profile,close,open,notify,setStart,go}=useApp()
   const [day,setLocalDay]=useState(given??current)
   const [slot,setSlot]=useState(slotGiven??0)
@@ -97,7 +163,7 @@ export function Schedule({recipe:r,day:given,slot:slotGiven}:{recipe:Recipe,day?
   const existing=data.plans.find(p=>p.id===planKey(day,slot))
   const candidates=eligibleNew(data,existing?.id,current)
   const fresh=r.foods.find(f=>!profile.known.includes(f) && candidates.includes(f))
-  const row=entry(day,slot,r,fresh)
+  const row={...entry(day,slot,r,fresh),unitGrams}
   const reason=existing && (completed(existing,data.meals)||existing.locked)?'기록했거나 고정한 끼니예요. 다른 자리를 골라 주세요.':
     dishProblem(r,profile,fresh)||checkPlan(row,data)
   const canSave=day>=current && !reason && (!fresh||confirm)
@@ -111,6 +177,7 @@ export function Schedule({recipe:r,day:given,slot:slotGiven}:{recipe:Recipe,day?
   }
   return <SheetFrame title="식단에 담기" footer={<><Problem text={issue}/><button className="primary full" disabled={!canSave||busy} onClick={save}><Check size={19}/>{existing?'이 끼니 교체하기':'식단에 담기'}</button></>}>
     <div className="stack"><h2>{r.name}</h2>
+      <p>한 끼 준비량 · {unitGrams??recipeWeight(r)} g</p>
       <label>먹을 날짜<input type="date" min={current} value={day} onChange={e=>{setLocalDay(e.target.value);setConfirm(false)}}/></label>
       <div className="segment">{slots.slice(0,profile.count).map((text,i)=><button key={text} aria-pressed={i===slot} onClick={()=>{setSlot(i);setConfirm(false)}}>{text}</button>)}</div>
       {existing&&<p>기존 메뉴 · {existing.name}</p>}

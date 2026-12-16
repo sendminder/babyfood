@@ -22,7 +22,7 @@
 
 ### 첫 재료를 정할 때
 
-1. **한 번에 하나씩.** 건강 상태가 양호할 때 새 식품을 하나씩 추가하며 며칠간 반응을 살핀다. 앱은 다른 재료가 모두 익숙한 메뉴에 보호자가 고른 한 가지만 배치한다. 처음부터 한 가지 재료만 준비하는 경우도 허용한다. 관찰 중 다른 새 재료는 자동으로 추가하지 않는다. 모든 아기에게 같은 대기 일수나 ‘3일 통과’를 적용하지 않는다. [질병관리청 이유식 원칙](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
+1. **한 번에 하나씩.** 건강 상태가 양호할 때 새 식품을 하나씩 추가하며 며칠간 반응을 살핀다. 앱은 다른 재료가 모두 익숙한 메뉴에 보호자가 고른 한 가지만 배치한다. 처음부터 한 가지 재료만 준비하는 경우도 허용한다. 관찰 중 다른 새 재료는 자동으로 추가하지 않는다. 모든 아기에게 같은 대기 일수나 ‘3일 통과’를 적용하지 않는다. [질병관리청 이유식 원칙](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
 2. **불필요하게 늦추지 않기.** 발달 준비가 된 일반 영아에게 알레르기 예방을 이유로 특정 재료를 일괄 연기하지 않는다. 완전히 익힌 달걀, 발달에 적합하게 준비한 땅콩 등은 첫 재료 안내에서 찾을 수 있게 한다. 도입 후 별다른 반응이 관찰되지 않았고 보호자가 계속 먹이기로 한 식품은 다양하게 다시 제안한다. 반복 일정은 선택 사항이다. [ASCIA 2026 권고 2~5, 9~11](https://allergy.org.au/hp/prevention/infant-feeding-guidelines/)
 3. **상담이 중요한 경우.** 이전 식품 반응, 심한 아토피 피부염, 강한 가족력 등이 있으면 새 식품 도입 전 상담을 안내한다. 심한 습진 또는 달걀 알레르기가 있으면 미국 NIAID는 땅콩 도입을 생후 4~6개월부터 검토하도록 권고하므로 앱의 추천 시작 월령까지 기다리라는 메시지를 띄우지 않는다. 어린 월령에도 조기 상담 안내가 보여야 한다. 시기·검사·장소는 의료진이 판단한다. [질병관리청 영유아 식품 알레르기](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212) · [NIAID 땅콩 알레르기 예방 부록 지침 1](https://pmc.ncbi.nlm.nih.gov/articles/PMC5217343/)
 4. **성분 확인.** ‘우유 제외’라면 우유가 들어간 요구르트·치즈·분유 사용 레시피까지 확인한다. ‘달걀/계란’, ‘쇠고기/소고기’ 같은 별칭은 같은 원재료로 연결한다. 국내 표시 대상과 개별 아이의 제외 식품을 각각 관리한다. 포장지의 원재료와 혼입 주의 문구를 직접 확인하도록 안내한다. 원재료가 불확실한 시판식은 일기에 남길 수 있지만 자동 추천에는 넣지 않는다. [식약처 알레르기 유발 식품 표시 안내](https://www.foodsafetykorea.go.kr/portal/board/boardDetail.do?bbs_no=bbs001&menu_grp=MENU_NEW01&menu_no=3120&ntctxt_no=1091412)
@@ -42,13 +42,13 @@
 > **숨쉬기 힘들거나 갑자기 축 처지거나 혀·목이 붓는 등 심한 반응이 의심되면 즉시 119에 연락하세요.**<br>
 > 의심 음식을 중단하고, 처방받은 자가주사용 에피네프린이 있으면 지시받은 대로 즉시 사용하세요. 호전돼도 응급실 진료가 필요합니다. 기록은 나중에 해도 됩니다.
 
-‘이상 반응이 있어요’를 누르면 위 안내와 **119 전화**를 먼저 보여준다. 증상 선택, 로그인, 사진, 기록 완료, 네트워크 연결이 전제되어서는 안 된다. 위 증상은 예시다. 앱에서 중증도를 배제하거나 판정하지 않는다. 한국 기준 번호이며 자동 발신하지 않는다. [질병관리청 아나필락시스 증상과 응급처치](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6684) · [식이영양 중 영유아 반응](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
+‘이상 반응이 있어요’를 누르면 위 안내와 **119 전화**를 먼저 보여준다. 증상 선택, 로그인, 사진, 기록 완료, 네트워크 연결이 전제되어서는 안 된다. 위 증상은 예시다. 앱에서 중증도를 배제하거나 판정하지 않는다. 한국 기준 번호이며 자동 발신하지 않는다. [질병관리청 아나필락시스 증상과 응급처치](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=6684) · [식이영양 중 영유아 반응](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
 
 ## 3. 레시피 공개 전 확인표
 
-- **재료와 형태**　첫돌 전에는 꿀이 든 음식도 제외한다. 생우유를 주된 음료로 제안하지 않는다. 조리 재료와 음료를 구분하고 우유 알레르기 제한은 양쪽에 적용한다. 기본 레시피에 소금·설탕을 더하지 않는다. [질병관리청 이유식 원칙](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
+- **재료와 형태**　첫돌 전에는 꿀이 든 음식도 제외한다. 생우유를 주된 음료로 제안하지 않는다. 조리 재료와 음료를 구분하고 우유 알레르기 제한은 양쪽에 적용한다. 기본 레시피에 소금·설탕을 더하지 않는다. [질병관리청 이유식 원칙](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
 - **질식 예방**　통견과·견과 조각, 되직한 견과 버터 한 덩이, 통포도, 단단한 생채소, 생선 가시 등 위험한 형태를 거른다. 아기를 바로 앉히고 먹는 동안 곁에서 지켜보도록 안내한다. [CDC 질식 위험과 예방](https://www.cdc.gov/infant-toddler-nutrition/foods-and-drinks/choking-hazards.html)
-- **조리와 보관**　손과 도구를 깨끗이 하고 육류·생선·달걀은 충분히 익힌다. 조리한 음식은 되도록 바로 먹인다. 국내 지침의 일반 보관 예시는 냉장 24시간 이내, 냉동 1주 이내다. 조리 일시를 표시해 1회씩 소분하고 해동한 음식은 재냉동하지 않는다. 아기가 먹다 남긴 것은 재사용하지 않는다. 기한만으로 안전을 보장하지 않는다. [질병관리청 이유식 만들고 보관하는 방법](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
+- **조리와 보관**　손과 도구를 깨끗이 하고 육류·생선·달걀은 충분히 익힌다. 조리한 음식은 되도록 바로 먹인다. 국내 지침의 일반 보관 예시는 냉장 24시간 이내, 냉동 1주 이내다. 조리 일시를 표시해 1회씩 소분하고 해동한 음식은 재냉동하지 않는다. 아기가 먹다 남긴 것은 재사용하지 않는다. 기한만으로 안전을 보장하지 않는다. [질병관리청 이유식 만들고 보관하는 방법](https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=5212)
 - **수치와 출처**　기본은 식품군과 철분 공급원 표시다. 이후 수치를 추가할 경우 [식약처 K-FIND 영양성분 DB](https://various.foodsafetykorea.go.kr/nutrient/general/down/list.do)의 이용 조건, 식품 코드, 판본, 가식부, 조리 상태, 단위를 확인한다. 결측값을 0으로 처리하지 않는다.
 
 ## 4. 누가 어떤 내용을 검토하나

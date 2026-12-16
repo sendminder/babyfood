@@ -123,6 +123,7 @@ img.ingredient-art{object-fit:contain;background:none}
   position:absolute;left:50%;top:50%;width:104%;aspect-ratio:1;transform:translate(-50%,-50%);
 }
 .art-only{display:grid;place-items:center;background:#f9f4e7}
+.dish-art.topping-art:not(.art-only)>span{background-image:url('/art/toppings.webp')}
 .art-only .ingredient-art{width:63%}
 img.user-photo{object-fit:cover}
 .tiny-tag{

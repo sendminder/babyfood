@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { CalendarDays, ChevronRight, ChevronLeft, Check, Plus, BookOpen, Sprout, SquarePen, NotebookPen, PencilLine } from 'lucide-react'
 import { useApp } from '../appContext'
 import { addDays, dateText, localDay, nowTime, weekNames, weekOf } from '../data/dates'
-import { type Amount, type Meal, type Plan, amounts, newId } from '../data/model'
+import { type Amount, type Meal, type Plan, type Taste, amounts, newId } from '../data/model'
 import { checkPlan, completed, dayPlans, firstMeals, pendingFoods, heldFoods, openSlots } from '../data/planner'
 import { deleteMeal, errorText, saveMeal } from '../data/store'
 import { conflicts, recipeById, recipes } from '../data/food'
-import { DishArt, FoodArt, HelpButton, MealCard, PlanLine, Problem, RecipeTile } from '../components/Common'
+import { DishArt, FoodArt, FoodPicker, HelpButton, MealCard, PlanLine, Problem, RecipeTile } from '../components/Common'
 
 export function AmountButtons({value,onChange}:{value?:Amount,onChange:(v:Amount)=>void}) {
   return <div className="amount-options">
@@ -51,13 +51,17 @@ function QuickLog({plan}:{plan:Plan}) {
   const [busy,setBusy]=useState(false)
   const [problem,setProblem]=useState('')
   const recipe=recipeById(plan.recipeId)
+  const [selected,setSelected]=useState(plan.foods)
   const first=plan.first && !data.profile.known.includes(plan.first)
+  const topping=!!recipe?.topping&&!first
+  const tasted:Record<string,Taste>|undefined=topping ? Object.fromEntries(plan.foods.map(f=>[f,selected.includes(f)?'먹었어요':'안 먹었어요'])) : undefined
   async function record() {
     if(!amount || busy) return
+    if(topping && amount!=='안 먹음' && !selected.length){setProblem('먹은 재료를 고르거나 ‘안 먹음’을 선택해 주세요.');return}
     setBusy(true)
     try {
       const m:Meal={ id:newId(),date:plan.date,time:nowTime(),name:plan.name,planId:plan.id,recipeId:plan.recipeId,
-        foods:plan.foods,eaten:amount==='안 먹음'?[]:plan.foods,unsure:[],amount,memo:'',createdAt:Date.now() }
+        foods:plan.foods,eaten:amount==='안 먹음'?[]:topping?selected:plan.foods,unsure:[],amount,memo:'',createdAt:Date.now() }
       await saveMeal(m)
       notify('일기에 남겼어요',()=>{deleteMeal(m.id).catch(e=>notify(errorText(e)))})
     } catch(e) {setProblem(errorText(e))} finally {setBusy(false)}
@@ -70,14 +74,18 @@ function QuickLog({plan}:{plan:Plan}) {
       </div>
     </div>
     <div className="quick-tools">
-      {recipe && <button className="text-link" onClick={()=>open({type:'recipe',recipe})}><BookOpen size={17}/>만드는 법</button>}
+      {recipe && <button className="text-link" onClick={()=>open({type:'recipe',recipe,plan})}><BookOpen size={17}/>만드는 법</button>}
       <button className="text-link" onClick={()=>open({type:'plan',plan})}><SquarePen size={17}/>메뉴 변경</button>
     </div>
+    {topping&&amount!=='안 먹음'&&<section className="quick-toppings" aria-label="먹은 재료 확인">
+      <strong>안 먹은 토핑은 눌러서 빼 주세요</strong>
+      <FoodPicker options={plan.foods} selected={selected} onChange={foods=>{setSelected(foods);setProblem('')}}/>
+    </section>}
     {first ? <button className="primary full" onClick={()=>log({plan})}>첫 재료와 함께 기록하기</button> :
-      <><AmountButtons value={amount} onChange={setAmount}/>
+      <><AmountButtons value={amount} onChange={v=>{setAmount(v);setProblem('')}}/>
         <button className="primary full" disabled={!amount||busy} onClick={record}><Check size={20}/>{busy?'기록하는 중':'기록하기'}</button></>}
     <Problem text={problem}/>
-    <div className="between wrap"><button className="text-link" onClick={()=>log({plan,amount})}>사진·재료·정확한 양</button><HelpButton/></div>
+    <div className="between wrap"><button className="text-link" onClick={()=>log({plan,amount,tasted})}>사진·재료·정확한 양</button><HelpButton/></div>
   </section>
 }
 
@@ -140,7 +148,11 @@ function Shortcuts() {
 }
 export function Today() {
   const {open,go,profile,data}=useApp()
-  const featured=recipes.filter(r=>r.tile>=0&&!conflicts(r.foods,heldFoods(profile)).length).slice(0,3)
+  const visible=recipes.filter(r=>r.tile>=0&&!conflicts(r.foods,heldFoods(profile)).length)
+  const tops=visible.filter(r=>r.topping)
+  const regular=visible.filter(r=>!r.topping)
+  const featured=(profile.preferToppings ? tops.concat(regular) :
+    [...regular.slice(0,2),...tops,...regular.slice(2)]).slice(0,3)
   const intro=pendingFoods(data)
   const known=profile.known.slice(-4)
   return <div className="home-layout">

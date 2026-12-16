@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Check, ChevronRight, Info, Sprout } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Info, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
 import { ages, textures, unique, type Profile } from '../data/model'
 import { allNames, conflicts, ingredientNames, type Recipe } from '../data/food'
 import { dateText, today } from '../data/dates'
-import { eligibility, firstMeals, heldFoods, pendingFoods } from '../data/planner'
+import { allergenHistory, eligibility, firstMeals, heldFoods, pendingFoods } from '../data/planner'
 import { changeProfile, errorText } from '../data/store'
 import { FoodArt, FoodPicker, HelpButton, Problem, RowButton, SheetFrame } from './Common'
 
-export function ProfileEditor({next}:{next?:'plan'|Recipe}) {
+export function ProfileEditor({next,unitGrams}:{next?:'plan'|Recipe,unitGrams?:number}) {
   const {profile,data,close,replace,notify}=useApp()
   const [p,setP]=useState<Profile>(profile)
   const [step,setStep]=useState(0)
@@ -25,8 +25,8 @@ export function ProfileEditor({next}:{next?:'plan'|Recipe}) {
     try {
       const prior=p.known.filter(f=>profile.prior.includes(f)||!first.has(f))
       await changeProfile(current=>({...p,checked:today(),prior,held:current.held,uncertainReaction:current.uncertainReaction,
-        known:p.known.filter(f=>!blocked.includes(f)),favorites:current.favorites}))
-      if(next&&!problem) replace(next==='plan'?{type:'createPlan'}:{type:'schedule',recipe:next})
+        known:p.known.filter(f=>!blocked.includes(f)),favorites:current.favorites,kitchen:current.kitchen,preferToppings:current.preferToppings,prepChecklist:current.prepChecklist}))
+      if(next&&!problem) replace(next==='plan'?{type:'createPlan'}:{type:'schedule',recipe:next,unitGrams})
       else {close();notify('설정을 저장했어요')}
     } catch(e){setIssue(errorText(e))} finally{setBusy(false)}
   }
@@ -80,6 +80,7 @@ export function Foods() {
   const pending=pendingFoods(data)
   const tasted=unique([...first.keys(),...profile.known,...profile.prior])
   const [confirm,setConfirm]=useState<string>()
+  const [showHistory,setShowHistory]=useState(false)
   const [issue,setIssue]=useState('')
   async function allow(f:string) {
     try {
@@ -116,6 +117,19 @@ export function Foods() {
         })}
         <Problem text={issue}/>
       </section>}
+      <section>
+        <button className="inline-toggle" aria-expanded={showHistory} onClick={()=>setShowHistory(!showHistory)}>
+          알레르기 관련 재료 모아보기 <ChevronDown size={18}/></button>
+        {showHistory&&<div className="allergen-history">
+          <p className="hint">일기에 고른 재료를 기준으로 모았어요. 두부는 대두, 대구는 생선에도 표시해요. 기록만으로 알레르기 유무를 판단할 수 없어요.</p>
+          {allergenHistory(data).map(({name,food,meal,status})=><div key={name} className="food-history">
+            <div className="flex-text"><b>{name}</b><small>{status}{food&&food!==name?' · '+food:''}</small></div>
+            {meal&&<button className="text-link" onClick={()=>open({type:'meal',id:meal.id})}>
+              {dateText(meal.date,false)} 기록 <ChevronRight size={15}/></button>}
+          </div>)}
+          <button className="text-link" onClick={()=>open({type:'source'})}>첫 식품 도입 기준 확인하기<ChevronRight size={16}/></button>
+        </div>}
+      </section>
       <section><h3>재료별 기록</h3>
         {tasted.length===0?<p className="empty-line">먹은 재료를 기록하면 이곳에 모여요.</p>:
           tasted.map(f=>{

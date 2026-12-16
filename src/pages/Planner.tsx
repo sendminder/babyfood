@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Lock, LockOpen, Plus, RefreshCw, SlidersHorizontal, Sprout } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Lock, LockOpen, Plus, RefreshCw, SlidersHorizontal, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
 import { addDays, dateText } from '../data/dates'
 import { slots, type Plan } from '../data/model'
@@ -13,6 +13,7 @@ export function Planner() {
   const ages=eligibility(profile)
   const days=Array.from({length:3},(_,i)=>addDays(start,i))
   const hasPlans=days.some(d=>data.plans.some(p=>p.date===d))
+  const canPrepare=data.plans.some(p=>!p.manual&&days.includes(p.date)&&!completed(p,data.meals)&&!checkPlan(p,data))
   const hasMeals=days.some(d=>data.meals.some(m=>m.date===d))
   const pending=pendingFoods(data)
   const isSetup=!!profile.checked
@@ -41,6 +42,11 @@ export function Planner() {
         <button className="icon-button" aria-label="다음 3일" onClick={()=>setStart(addDays(start,3))}><ChevronRight/></button>
       </div>
     </div>
+    {canPrepare&&<button className="cooker-banner prep-banner" onClick={()=>open({type:'prep'})}>
+      <span className="tool-icon"><ClipboardList size={23}/></span>
+      <span className="flex-text"><strong>3일치 재료 모아보기</strong><small>쌀죽과 토핑 무게 · 큐브 계산</small></span>
+      <ChevronRight size={19}/>
+    </button>}
     <div className="plan-board">
       {days.map(d=>{
         const plans=dayPlans(data.plans,d).filter(p=>!completed(p,data.meals))
@@ -63,6 +69,7 @@ export function PlanMaker() {
   const [date,setDate]=useState(start<current?current:start)
   const [first,setFirst]=useState<string>()
   const [stock,setStock]=useState<string[]>([])
+  const [preferToppings,setPreferToppings]=useState(!!profile.preferToppings)
   const [round,setRound]=useState(0)
   const [rows,setRows]=useState<Plan[]>([])
   const [message,setMessage]=useState('')
@@ -74,10 +81,11 @@ export function PlanMaker() {
   function generate(next=round) {
     setIssue('')
     if(date<current) {setIssue('시작 날짜를 확인해 주세요.');return}
-    const result=buildDraft(data,date,first,next,stock)
+    const result=buildDraft(data,date,first,next,stock,preferToppings)
     if (result.problem) {setIssue(result.problem);return}
     setRows(result.plans)
-    setMessage([result.missing?`조건에 맞는 메뉴가 없어 ${result.missing}끼는 비워 두었어요.`:'',
+    setMessage([preferToppings&&result.plans.some(p=>!recipeById(p.recipeId)?.topping)?'조건에 맞는 토핑이 없는 끼니는 죽이나 퓌레로 채웠어요.':'',
+      result.missing?`조건에 맞는 메뉴가 없어 ${result.missing}끼는 비워 두었어요.`:'',
       result.skipped?`기록·고정·첫 재료가 있는 ${result.skipped}끼는 유지해요.`:''].filter(Boolean).join(' '))
     setRound(next)
     setAlternatives(undefined)
@@ -86,7 +94,7 @@ export function PlanMaker() {
   async function apply() {
     setBusy(true)
     try {
-      await applyPlans(rows)
+      await applyPlans(rows,false,preferToppings)
       setStart(date);go('planner');close(true)
       notify('식단을 달력에 담았어요')
     } catch(e) {setIssue(errorText(e))} finally {setBusy(false)}
@@ -100,6 +108,13 @@ export function PlanMaker() {
     {step===0?<div className="stack">
       <div className="between"><strong>{profile.age} · 하루 {profile.count}끼</strong><button className="text-link" onClick={()=>open({type:'profile'})}>설정 변경</button></div>
       <label>시작 날짜<input type="date" min={current} value={date} onChange={e=>setDate(e.target.value)}/></label>
+      <section><h3>어떻게 준비할까요?</h3>
+        <div className="segment">
+          <button aria-pressed={!preferToppings} onClick={()=>setPreferToppings(false)}>죽·퓌레 위주</button>
+          <button aria-pressed={preferToppings} onClick={()=>setPreferToppings(true)}>토핑 위주</button>
+        </div>
+        {preferToppings&&<p className="hint">쌀죽에 따로 익힌 재료를 올려요. 마이쿠커로 베이스를 만들 수 있어요.</p>}
+      </section>
       {known.length>0 && <div><h3>먼저 쓸 재료 <small>선택</small></h3>
         <p className="hint">집에 있는 재료를 우선해서 골라요.</p>
         <FoodPicker options={known} selected={stock} onChange={setStock}/></div>}
@@ -161,7 +176,8 @@ export function PlanDetail({plan}:{plan:Plan}) {
       <div className="quick-head"><DishArt recipe={r} food={p.foods.at(-1)}/><div className="flex-text"><h2>{p.name}</h2><p>{p.foods.join(' · ')}</p></div></div>
       {problem?<Problem text={problem}/>:<p className="info-block">{p.reason}</p>}
       {p.date<=current && <button className={problem?'secondary':'primary'} onClick={()=>log({plan:p})}>{problem?'이미 먹은 사실만 기록':'먹은 만큼 기록하기'}</button>}
-      {r&&<button className="secondary" onClick={()=>open({type:'recipe',recipe:r})}>레시피와 분량 보기</button>}
+      {p.unitGrams&&<p>한 끼 준비량 · {p.unitGrams} g</p>}
+      {r&&<button className="secondary" onClick={()=>open({type:'recipe',recipe:r,plan:p})}>레시피와 분량 보기</button>}
       {p.manual ? p.date>=current&&<button className="secondary" onClick={()=>open({type:'addPlan',day:p.date,editing:p})}>메뉴 수정</button> :
       <div className="split-buttons">
         <button className="secondary" onClick={()=>update('lock')}>{p.locked?<LockOpen size={17}/>:<Lock size={17}/>}{p.locked?'고정 풀기':'메뉴 고정'}</button>

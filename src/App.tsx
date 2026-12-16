@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { BookOpen, CalendarDays, Check, CookingPot, House, Settings as SettingsIcon, X } from 'lucide-react'
-import { AppContext, type Context, type Message, type Sheet, type Tab } from './appContext'
+import { AppContext, type Context, type Message, type PortionChoice, type Sheet, type Tab } from './appContext'
 import { pendingReader, readDiary, errorText } from './data/store'
 import { today } from './data/dates'
 import { type Diary, type Pending } from './data/model'
@@ -9,6 +9,8 @@ import { Today } from './pages/Today'
 import { Calendar } from './pages/Calendar'
 import { Planner, PlanDetail, PlanMaker } from './pages/Planner'
 import { MenuEditor } from './components/MenuEditor'
+import { Cooker } from './components/Cooker'
+import { Preparation } from './components/Preparation'
 import { Recipes, RecipeDetail, Schedule } from './pages/Recipes'
 import { HelpButton } from './components/Common'
 import { DraftChoice, MealDetail, RecordEditor } from './components/Record'
@@ -29,16 +31,18 @@ function Panel({sheet:s}:{sheet:Sheet}){
     case 'record':return <RecordEditor input={s.input}/>
     case 'meal':return <MealDetail id={s.id}/>
     case 'foods':return <Foods/>
-    case 'observe':return <ObservationEditor meal={s.meal}/>
+    case 'observe':return <ObservationEditor meal={s.meal} observation={s.observation}/>
     case 'help':return <Help/>
-    case 'history':return <History/>
+    case 'history':return <History observedOnly={s.observedOnly}/>
     case 'source':return <Sources/>
     case 'review':return <Review/>
     case 'settings':return <Settings/>
     case 'backup':return <Backup/>
-    case 'profile':return <ProfileEditor next={s.next}/>
-    case 'recipe':return <RecipeDetail recipe={s.recipe}/>
-    case 'schedule':return <Schedule recipe={s.recipe} day={s.day} slot={s.slot}/>
+    case 'profile':return <ProfileEditor next={s.next} unitGrams={s.unitGrams}/>
+    case 'recipe':return <RecipeDetail recipe={s.recipe} plan={s.plan}/>
+    case 'prep':return <Preparation/>
+    case 'cooker':return <Cooker riceTotal={s.riceTotal} count={s.count} bases={s.bases}/>
+    case 'schedule':return <Schedule recipe={s.recipe} day={s.day} slot={s.slot} unitGrams={s.unitGrams}/>
     case 'createPlan':return <PlanMaker/>
     case 'addPlan':return <MenuEditor day={s.day} editing={s.editing}/>
     case 'plan':return <PlanDetail plan={s.plan}/>
@@ -86,7 +90,7 @@ export default function App() {
   const [start,setStart]=useState(today)
   const [tab,setTab]=useState<Tab>('today')
   const [message,setMessage]=useState<Message>()
-  const [portions,setPortions]=useState<Record<string,number>>({})
+  const [portions,setPortions]=useState<Record<string,PortionChoice>>({})
   const [offlineReady,setOfflineReady]=useState(false)
   const {panels,open,close,replace}=usePanels()
   const scroll=useRef<Partial<Record<Tab,number>>>({})

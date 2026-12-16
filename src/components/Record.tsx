@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, Check, ChevronDown, Clock3, Pencil, Trash2, RotateCcw, Sprout, X, Copy, Plus } from 'lucide-react'
 import { useApp, type LogInput } from '../appContext'
 import { dateText, nowTime, today } from '../data/dates'
-import { allNames, canonical, ingredientNames, recipeById, recipes } from '../data/food'
+import { allNames, canonical, conflicts, ingredientNames, recipeById, recipes } from '../data/food'
+import { heldFoods } from '../data/planner'
 import { amountText, choices, exactAmount, newId, unique, type LogDraft, type Meal, type Taste } from '../data/model'
 import { preparePicture } from '../data/photo'
 import { deleteMeal, discardDraft, errorText, saveDraft, saveMeal } from '../data/store'
@@ -14,7 +15,7 @@ function initial(input:LogInput, saved?:LogDraft):LogDraft {
   const {meal,recipe,plan,repeat}=input
   const origin=meal??recipe??plan??repeat
   const precise=meal?.grams!==undefined
-  const foodState:Record<string,Taste>={}
+  const foodState:Record<string,Taste>={...input.tasted}
   if (meal && meal.amount!=='안 먹음') {
     for (const f of meal.foods) foodState[f]=meal.eaten.includes(f)?choices[0]:meal.unsure.includes(f)?choices[2]:choices[1]
   }
@@ -71,10 +72,12 @@ export function RecordEditor({input}:{input:LogInput}) {
   const exact=draft.exact?exactAmount(draft.offered,draft.left,draft.direct):undefined
   const none=draft.exact?exact?.grams===0:draft.amount==='안 먹음'
   const recent=unique(data.meals.map(m=>m.name)).slice(0,4).map(name=>data.meals.find(m=>m.name===name)!)
+    .filter(m=>!conflicts(m.foods,heldFoods(profile)).length)
   const copied=draft.copiedFoods??(draft.planId||draft.recipeId?draft.foods:[])
   const newlyAdded=draft.foods.filter(f=>copied.includes(f) &&
     (!profile.known.includes(f) || previous?.unsure.includes(f) || previous?.amount==='안 먹음' ||
       (previous && !previous.eaten.includes(f)) || plan?.manual))
+  const tasteChecks=recipe?.topping?draft.foods:newlyAdded
   const needsCheck=none?[]:newlyAdded.filter(f=>!draft.tasted[f])
 
   useEffect(()=>{alive.current=true; return ()=>{alive.current=false}},[])
@@ -130,6 +133,9 @@ export function RecordEditor({input}:{input:LogInput}) {
     if (draft.exact && !exact) {setProblem('먹은 양을 g으로 적거나 덜어 준 양과 남은 양을 확인해 주세요.');return}
     if (!draft.exact&&!draft.amount) {setProblem('먹은 양을 선택해 주세요. 모르시면 ‘양 모름’을 눌러 주세요.');return}
     if (needsCheck.length) {setProblem(needsCheck.join(', ')+' 섭취 여부를 골라 주세요.');return}
+    if(!none&&recipe?.topping&&draft.foods.every(f=>draft.tasted[f]===choices[1])){
+      setProblem('먹은 재료가 없으면 먹은 양을 ‘안 먹음’으로 선택해 주세요.');return
+    }
     setBusy(true)
     const m:Meal={id:previous?.id??draft.mealId??newId(),date:draft.date,time:draft.time,
       createdAt:previous?.createdAt??Date.now(),recipeId:draft.recipeId,planId:plan?.date===draft.date?draft.planId:undefined,
@@ -164,7 +170,7 @@ export function RecordEditor({input}:{input:LogInput}) {
             <label className="photo-button" aria-label="식사 사진 추가">
               {draft.photo||photoId?<PictureView src={draft.photo?.thumb} id={photoId} thumb/>:<><Camera size={23}/><span>사진</span></>}
               <input type="file" accept="image/*" aria-label="식사 사진 추가"
-                onClick={()=>{setDirty(true); void write(draft)}}
+                onClick={()=>{if(dirty)void write(draft)}}
                 onChange={e=>{const file=e.target.files?.[0];e.target.value='';void photo(file)}}/>
             </label>
             <label className="grow"><span>무엇을 먹었나요?</span>
@@ -176,7 +182,7 @@ export function RecordEditor({input}:{input:LogInput}) {
           {(draft.photo||photoId)&&<button type="button" className="text-link" onClick={()=>patch({photo:undefined,removedPhoto:true})}><X size={16}/>사진 빼기</button>}
           {!draft.name && !draft.foods.length && <div className="quick-picks">
             {recent.length?recent.map(m=><button type="button" key={m.id} onClick={()=>selectMenu(m)}><RotateCcw size={14}/>{m.name}</button>):
-              recipes.slice(0,2).map(r=><button type="button" key={r.id} onClick={()=>selectMenu({...r,recipeId:r.id})}>{r.name}</button>)}
+              recipes.filter(r=>!conflicts(r.foods,heldFoods(profile)).length).slice(0,2).map(r=><button type="button" key={r.id} onClick={()=>selectMenu({...r,recipeId:r.id})}>{r.name}</button>)}
           </div>}
           <button type="button" className="inline-toggle" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
             <span>{draft.foods.length?draft.foods.join(' · '):'먹은 재료 고르기'} </span><ChevronDown size={18}/></button>
@@ -201,9 +207,10 @@ export function RecordEditor({input}:{input:LogInput}) {
             </div>
             <p className="calculated" aria-live="polite">{exact?`먹은 양 ${exact.grams} g`:'양을 확인해 주세요.'}</p>
           </div>}
-          {!none && newlyAdded.map(f=><div className="inset" key={f}>
-            <strong className="tiny-tag"><Sprout size={16}/>{f}도 먹었나요?</strong>
-            <div className="segment">{choices.map(c=><button type="button" key={c} aria-pressed={draft.tasted[f]===c}
+          {!none&&recipe?.topping&&<p className="hint">쌀죽과 토핑을 따로 확인해 주세요. 안 먹은 재료는 첫 섭취로 기록하지 않아요.</p>}
+          {!none && tasteChecks.map(f=><div className="inset" key={f} role="group" aria-label={f+' 섭취 여부'}>
+            <strong className="tiny-tag"><Sprout size={16}/>{f==='쌀'?'쌀죽':f}도 먹었나요?</strong>
+            <div className="segment">{choices.map(c=><button type="button" key={c} aria-pressed={(draft.tasted[f]??(newlyAdded.includes(f)?undefined:choices[0]))===c}
               onClick={()=>patch({tasted:{...draft.tasted,[f]:c}})}>{c}</button>)}</div>
           </div>)}
         </section>
@@ -247,7 +254,9 @@ export function MealDetail({id}:{id:string}) {
         {related.length===0 ? <p className="empty-line">아직 기록하지 않았어요.</p>:related.map(o=>
           <article key={o.id} className="observation"><strong>{o.status}</strong><small>{dateText(o.date,false)} {o.time}</small>
             {o.suspects.length>0&&<p>의심 재료 · {o.suspects.join(', ')}</p>}
-            {o.symptoms.length>0&&<p>{o.symptoms.join(' · ')}</p>}<p className="memo">{o.memo}</p></article>)}
+            {o.symptoms.length>0&&<p>{o.symptoms.join(' · ')}</p>}<p className="memo">{o.memo}</p>
+            <button className="text-link" onClick={()=>open({type:'observe',meal:m,observation:o})}><Pencil size={15}/>반응 기록 수정</button>
+          </article>)}
       </section>
       <div className="split-buttons"><button className="secondary" onClick={()=>log({meal:m})}><Pencil size={17}/>수정하기</button>
         <button className="secondary" onClick={()=>log({repeat:m})}><Copy size={17}/>또 먹었어요</button></div>

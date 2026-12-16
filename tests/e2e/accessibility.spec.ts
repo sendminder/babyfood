@@ -27,3 +27,17 @@ test('mobile accessibility for tabs, diary entry, profile and emergency informat
   await page.getByRole('button',{name:'응급 안내',exact:true}).click()
   await audit(page,'emergency')
 })
+
+test('topping quantities and MYA setup remain accessible',async({page})=>{
+  await page.goto('/')
+  await page.getByRole('navigation').getByText('레시피',{exact:true}).click()
+  await page.getByRole('button',{name:'토핑 이유식',exact:true}).click()
+  await page.locator('.recipes-page').getByText('소고기·애호박 토핑',{exact:true}).click()
+  const panel=page.locator('dialog[open]').last()
+  await panel.getByRole('button',{name:'마이쿠커',exact:true}).click()
+  await panel.getByRole('button',{name:'토핑 큐브로 환산'}).click()
+  await audit(page,'topping recipe')
+  await panel.getByRole('button',{name:'기기 안내와 소분 계산'}).click()
+  await panel.getByRole('button',{name:'내 기기의 조리 메모'}).click()
+  await audit(page,'MYA setup')
+})

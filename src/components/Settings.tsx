@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { BookHeart, Check, DatabaseBackup, Download, FileKey, HardDrive, HeartPulse, Info, Settings2, Sprout, Trash2, Upload } from 'lucide-react'
+import { CookerIcon } from './Cooker'
 import { useApp } from '../appContext'
 import { clearData, errorText } from '../data/store'
 import { today } from '../data/dates'
@@ -21,6 +22,7 @@ export function Settings() {
         <p>{profile.checked?profile.age+' · 하루 '+profile.count+'끼':'아직 식단 설정이 없어요.'}</p></div></div>
       <section>
         <RowButton onClick={()=>open({type:'profile'})}><Settings2/>아이와 식단 설정</RowButton>
+        <RowButton onClick={()=>open({type:'cooker'})}><CookerIcon/>마이아 마이쿠커</RowButton>
         <RowButton onClick={()=>open({type:'foods'})}><Sprout/>재료 수첩</RowButton>
         <RowButton onClick={()=>open({type:'history'})}><BookHeart/>식사와 반응 모아보기</RowButton>
         <RowButton onClick={()=>open({type:'help'})}><HeartPulse/>이상 반응 도움</RowButton>

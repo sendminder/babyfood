@@ -74,9 +74,18 @@ export function changeProfile(update:(profile:Profile)=>Profile) {
 export async function saveMeal(row:Meal, photo?:Picture, editing=false) {
   const m=mealSchema.parse(row)
   if (m.date>today()) throw new Error('미래 날짜에는 식단을 추가해 주세요.')
-  return db.transaction('rw',[db.meals,db.pictures,db.thumbnails,db.drafts,db.draftPictures,db.plans],async()=>{
+  return db.transaction('rw',[db.meals,db.pictures,db.thumbnails,db.drafts,db.draftPictures,db.plans,db.observations],async()=>{
     const before=await db.meals.get(m.id)
     if (editing && !before) throw new Error('기록이 이미 삭제됐어요.')
+    if (before) {
+      const related=await db.observations.where('mealId').equals(m.id).toArray()
+      if(related.some(o=>o.date+o.time < m.date+m.time)) {
+        throw new Error('식사 시각이 관찰 시각보다 늦어요. 두 기록의 날짜와 시각을 확인해 주세요.')
+      }
+      if(related.some(o=>o.suspects.some(f=>!m.foods.includes(f)))) {
+        throw new Error('반응 기록에서 의심한 재료예요. 그 기록을 먼저 확인해 주세요.')
+      }
+    }
     if (m.planId) {
       const plan=await db.plans.get(m.planId)
       if(!plan || plan.date!==m.date) m.planId=undefined
@@ -112,11 +121,13 @@ export async function deleteMeal(id:string) {
     // Holds persist independently until explicit consultation confirmation.
   })
 }
-export async function observe(row:Observation) {
+export async function observe(row:Observation,editing=false) {
   const o=observationSchema.parse(row)
   return db.transaction('rw',db.meals,db.observations,db.profiles,async()=>{
     const meal=await db.meals.get(o.mealId)
     if(!meal) throw new Error('연결된 식사 기록을 찾을 수 없어요.')
+    const before=await db.observations.get(o.id)
+    if((editing && before?.mealId!==o.mealId)||(!editing && before)) throw new Error('반응 기록이 변경됐어요. 다시 열어 주세요.')
     if(o.date+o.time<meal.date+meal.time || o.date>today()) throw new Error('식사 이후의 관찰 시각을 입력해 주세요.')
     if (!o.suspects.every(x=>meal.foods.includes(x))) throw new Error('식사에 포함된 재료인지 확인해 주세요.')
     if (o.status==='이상 반응 의심') {
@@ -124,6 +135,14 @@ export async function observe(row:Observation) {
       await db.profiles.put({...p, held:unique([...p.held,...o.suspects]), uncertainReaction:p.uncertainReaction || !o.suspects.length})
     }
     await db.observations.put(o)
+  })
+}
+export async function deleteObservation(observation:Observation) {
+  return db.transaction('rw',db.observations,async()=>{
+    const found=await db.observations.get(observation.id)
+    if(!found || found.mealId!==observation.mealId) throw new Error('반응 기록을 다시 확인해 주세요.')
+    // A correction to a diary entry is never a medical clearance.
+    await db.observations.delete(observation.id)
   })
 }
 export function saveManualPlan(input:Plan,editing?:Plan) {
@@ -144,7 +163,7 @@ export function saveManualPlan(input:Plan,editing?:Plan) {
     await db.plans.put(plan)
   })
 }
-export function applyPlans(rows:Plan[], replaceLocked=false) {
+export function applyPlans(rows:Plan[], replaceLocked=false,preferToppings?:boolean) {
   return db.transaction('rw',db.profiles,db.plans,db.meals,db.observations,async()=>{
     const d=await readDiary()
     for(const input of rows) {
@@ -161,6 +180,20 @@ export function applyPlans(rows:Plan[], replaceLocked=false) {
       d.plans=d.plans.filter(p=>p.id!==plan.id).concat(plan)
       await db.plans.put(present(plan))
     }
+    if(preferToppings!==undefined) await db.profiles.put({...d.profile,preferToppings})
+  })
+}
+export function savePlanServing(original:Plan,unitGrams:number|undefined) {
+  return db.transaction('rw',db.profiles,db.plans,db.meals,db.observations,async()=>{
+    const d=await readDiary()
+    const plan=d.plans.find(p=>p.id===original.id)
+    if(!plan||plan.manual||plan.date<today()||completed(plan,d.meals)||plan.recipeId!==original.recipeId||plan.unitGrams!==original.unitGrams) {
+      throw new Error('끼니가 변경됐어요. 식단을 다시 열어 주세요.')
+    }
+    const next=planSchema.parse({...plan,unitGrams})
+    const reason=checkPlan(next,d)
+    if(reason)throw new Error(reason)
+    await db.plans.put(present(next))
   })
 }
 export function clearData() {

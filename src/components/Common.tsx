@@ -4,6 +4,7 @@ import { useApp } from '../appContext'
 import { pictureBytes, changeProfile, errorText } from '../data/store'
 import { amountText, toggle, type Meal, type Plan } from '../data/model'
 import { conflicts, recipeById, spriteIndex, type Recipe } from '../data/food'
+import { supportsCooker } from '../data/kitchen'
 import { checkPlan, firstMeals, heldFoods } from '../data/planner'
 
 export function SheetFrame({title,children,footer,variant='',onClose}:{
@@ -59,9 +60,9 @@ export function FoodArt({food, className=''}:{food?:string,className?:string}) {
 }
 
 export function DishArt({recipe,food,className=''}:{recipe?:Recipe,food?:string,className?:string}) {
-  if(!recipe || recipe.tile<0) return <span className={'dish-art art-only '+className}><FoodArt food={food??recipe?.foods[0]}/></span>
+  if(!recipe || recipe.tile<0) return <span className={'dish-art art-only '+className}><FoodArt food={food??recipe?.foods.at(-1)}/></span>
   const tile=recipe.tile
-  return <span className={'dish-art '+className} aria-hidden="true">
+  return <span className={'dish-art '+(recipe.topping?'topping-art ':'')+className} aria-hidden="true">
     <span style={{'--x':(tile%3)*50+'%','--y':Math.floor(tile/3)*100/3+'%'} as CSSProperties} />
   </span>
 }
@@ -120,8 +121,8 @@ export function RecipeTile({recipe:r}:{recipe:Recipe}) {
     <button type="button" className="tile-body" onClick={()=>open({type:'recipe',recipe:r})}>
       <DishArt recipe={r}/>
       <strong>{r.name}</strong>
-      <span className="subtitle"><Clock3 size={14}/>약 {r.minutes}분
-        <i/>{blocked?'제외 재료 포함':r.category==='두부·달걀'?r.foods[1]:r.category}</span>
+      <span className="subtitle"><Clock3 size={14}/>{profile.kitchen?.myCooker&&supportsCooker(r)?'마이쿠커':'약 '+r.minutes+'분'}
+        <i/>{blocked?'제외 재료 포함':r.topping?'토핑 이유식':r.category==='두부·달걀'?r.foods[1]:r.category}</span>
     </button>
     <Favorite recipe={r}/>
   </article>

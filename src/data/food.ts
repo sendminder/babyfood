@@ -58,10 +58,10 @@ const methods: Record<Ingredient, string> = {
   바나나:'잘 익은 바나나의 껍질과 질긴 섬유를 제거하고 큰 덩어리가 없도록 으깨요.',
 }
 
-export const curator = {version:'2026.12.1', status:'example', reviewedBy:null} as const
+export const curator = {version:'2026.12.2', status:'example', reviewedBy:null} as const
 export type Recipe = {
   id:string, name:string, ingredients: {name:Ingredient, grams:number}[], foods:Ingredient[],
-  tile:number, category:string, minutes:number, steps:string[], allergens:string[], iron:boolean,
+  tile:number, category:string, minutes:number, steps:string[], allergens:string[], iron:boolean, topping?:true,
 }
 export const categories = ['전체','소고기','닭고기','채소·과일','두부·달걀','생선','한 재료']
 function dish(id:string,name:string,tile:number,minutes:number,parts:[Ingredient,number][]):Recipe {
@@ -78,6 +78,34 @@ function dish(id:string,name:string,tile:number,minutes:number,parts:[Ingredient
     ingredients:parts.map(([name,grams])=>({name,grams})),
     allergens:expandedFoods(foods).filter(f=>commonAllergens.includes(f)), iron:foods.includes('소고기') }
 }
+function topping(id:string,tile:number,items:[Ingredient,number][]):Recipe {
+  const label=items.map(([f])=>f==='달걀'?'완숙 달걀':f==='대구'?'대구살':f).join('·')
+  const recipe=dish('top-'+id,label+' 토핑',tile,items.length===3?30:25,[['쌀',60],...items])
+  recipe.topping=true
+  recipe.steps=[
+    methods.쌀,
+    ...items.map(([food])=>methods[food]),
+    '쌀죽을 그릇에 덜고 따로 익힌 토핑을 각각 올려요. 아이에게 익숙한 질감으로 곱게 갈거나 부드럽게 으깨 주세요.',
+    '온도와 덩어리를 확인한 뒤 토핑을 조금씩 쌀죽과 섞어 주세요. 실제로 먹은 재료만 기록해요.'
+  ]
+  return recipe
+}
+export const toppingRecipes:Recipe[]=[
+  topping('beef-broccoli-carrot',0,[['소고기',10],['브로콜리',10],['당근',10]]),
+  topping('chicken-pumpkin-zucchini',1,[['닭고기',10],['단호박',15],['애호박',10]]),
+  topping('tofu-spinach-carrot',2,[['두부',15],['시금치',10],['당근',10]]),
+  topping('egg-broccoli',3,[['달걀',10],['브로콜리',10]]),
+  topping('beef-zucchini',4,[['소고기',10],['애호박',10]]),
+  topping('cod-carrot',5,[['대구',10],['당근',10]]),
+  topping('chicken-sweetpotato-carrot',6,[['닭고기',10],['고구마',15],['당근',10]]),
+  topping('beef-pumpkin-spinach',7,[['소고기',10],['단호박',15],['시금치',10]]),
+  topping('tofu-broccoli-pumpkin',8,[['두부',15],['브로콜리',10],['단호박',15]]),
+  topping('cod-zucchini',9,[['대구',10],['애호박',10]]),
+  topping('egg-spinach',10,[['달걀',10],['시금치',10]]),
+  topping('chicken-broccoli',11,[['닭고기',10],['브로콜리',10]]),
+  topping('beef',-1,[['소고기',10]]),topping('chicken',-1,[['닭고기',10]]),
+  topping('egg',-1,[['달걀',10]]),topping('cod',-1,[['대구',10]]),topping('tofu',-1,[['두부',15]]),
+]
 export const recipes:Recipe[] = [
   dish('beef-zucchini','소고기 애호박죽',0,25,[['쌀',60],['소고기',10],['애호박',10]]),
   dish('chicken-pumpkin','닭고기 단호박죽',1,25,[['쌀',60],['닭고기',10],['단호박',15]]),
@@ -91,12 +119,32 @@ export const recipes:Recipe[] = [
   dish('chicken-broccoli','닭고기 브로콜리죽',9,20,[['쌀',60],['닭고기',10],['브로콜리',10]]),
   dish('beef-pumpkin','소고기 단호박죽',10,25,[['쌀',60],['소고기',10],['단호박',15]]),
   dish('tofu-carrot','두부 당근죽',11,20,[['쌀',60],['두부',15],['당근',10]]),
+  dish('egg-rice','완숙 달걀죽',-1,25,[['쌀',60],['달걀',10]]),
+  dish('tofu-rice','두부 쌀죽',-1,20,[['쌀',60],['두부',15]]),
+  dish('cod-rice','대구살 쌀죽',-1,25,[['쌀',60],['대구',10]]),
+  dish('beef-rice','소고기 쌀죽',-1,25,[['쌀',60],['소고기',10]]),
+  dish('chicken-rice','닭고기 쌀죽',-1,25,[['쌀',60],['닭고기',10]]),
   ...ingredientNames.filter(f=>!['소고기','닭고기','대구','달걀','시금치','두부'].includes(f)).map(f=>
     dish('single-'+spriteIndex(f),f==='쌀'?'부드러운 쌀죽': f+' 퓌레',-1,f==='바나나'?5:20,[[f,30]])),
+  ...toppingRecipes,
 ]
 export const recipeById = (id?:string) => recipes.find(r=>r.id===id)
-export function portions(recipe:Recipe, n:number) {
-  return recipe.ingredients.map(part=>({ ...part, grams:part.grams*n }))
+export function recipeWeight(r:Recipe) {
+  return r.ingredients.reduce((sum,part)=>sum+part.grams,0)
+}
+// Allocate leftover grams by largest remainder, keeping the batch total exact.
+// These are preparation quantities only. Never infer intake from a recipe.
+export function portions(recipe:Recipe,n:number,unit=recipeWeight(recipe)) {
+  if(!Number.isInteger(n)||n<1||n>8||!Number.isInteger(unit)||unit<=0||unit>9999) return []
+  const base=recipeWeight(recipe)
+  const target=n*unit
+  const parts=recipe.ingredients.map((part,i)=>({
+    i,name:part.name,grams:Math.floor(part.grams*target/base),remainder:(part.grams*target)%base
+  }))
+  if(parts.some(part=>!part.grams))return []
+  const extras=target-parts.reduce((sum,p)=>sum+p.grams,0)
+  const rounded=new Set([...parts].sort((a,b)=>b.remainder-a.remainder||a.i-b.i).slice(0,extras).map(p=>p.i))
+  return parts.map(({name,grams,i})=>({name,grams:grams+Number(rounded.has(i))}))
 }
 export function ingredientLabel(f:string) {
   return f==='쌀' ? '익힌 쌀죽' : f==='바나나' ? '으깬 바나나' : '익힌 '+f
@@ -109,4 +157,6 @@ export const sourceLinks = [
   ['NIAID · 땅콩 도입과 사전 상담','https://pmc.ncbi.nlm.nih.gov/articles/PMC5217343/'],
   ['CDC · 질식 예방과 식품 형태','https://www.cdc.gov/infant-toddler-nutrition/foods-and-drinks/choking-hazards.html'],
   ['CDC · 아이의 배고픔과 포만 신호','https://www.cdc.gov/infant-toddler-nutrition/mealtime/signs-your-child-is-hungry-or-full.html'],
+  ['NHS · 이유식과 쌀죽 보관 및 재가열','https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/storing-and-reheating-food/'],
+  ['NHS · 식재료 손질과 질식 예방','https://www.nhs.uk/best-start-in-life/baby/weaning/safe-weaning/preparing-food-safely/'],
 ]

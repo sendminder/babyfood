@@ -130,6 +130,9 @@ input[type=checkbox]{width:21px;height:21px;min-height:0;accent-color:var(--gree
 .recipe-intro p{font-size:.87rem;color:var(--soft)}
 .recipe-intro h2{font-size:1.32rem}
 .portion-block{padding:18px 0;border-block:1px solid var(--rule)}
+.portion-unit{font-size:.94rem;padding-top:5px}
+.portion-unit label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:.94rem}
+.portion-unit input{width:5.4em;margin:0;padding-inline:10px;text-align:right}
 .stepper{display:flex;align-items:center;gap:10px}
 .stepper button{width:44px;background:var(--oat);border:1px solid var(--rule);border-radius:13px}
 .stepper b{min-width:3em;text-align:center;font-size:1.06rem}
@@ -137,6 +140,37 @@ input[type=checkbox]{width:21px;height:21px;min-height:0;accent-color:var(--gree
 .parts li{display:flex;gap:11px;align-items:center}
 .parts .ingredient-art{width:36px}
 .parts b{margin-left:auto}
+.part-amount{display:flex;flex-direction:column;gap:2px;text-align:right;flex:none}
+.part-amount small{font-size:.83rem}
+.tool-choice h3{margin-bottom:10px}
+.cooker-guide,.cooker-measure{background:#f0f5e9;border-radius:16px;padding:15px;font-size:.94rem;line-height:1.52}
+.cooker-guide{margin-top:10px;color:#405e46}
+.cooker-guide p{margin-top:6px}
+.cooker-guide .text-link{margin-bottom:-7px}
+.cooker-measure .hint:last-child{margin-bottom:0}
+.cooker-measure .date-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.measure-result{margin:12px 0;padding:12px 14px;background:white;border-radius:14px}
+.measure-result strong,.cube-list b{color:var(--green)}
+.measure-result p{font-size:.9rem;margin-top:4px}
+.batch-estimate{font-size:.93rem}
+.batch-estimate strong{color:var(--green)}
+.batch-estimate p{margin-top:4px}
+.cooker-link{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-weight:680}
+.cube-block{margin-top:10px}
+.cube-list{list-style:none}
+.cube-list li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule);padding:7px 0}
+.cube-list .ingredient-art{width:32px}
+.cube-list b{margin-left:auto}
+.prep-count{margin-top:20px}
+.prep-count strong,.prep-group b,.prep-base strong{color:var(--green)}
+.prep-group ul{list-style:none;margin-top:6px}
+.prep-group li{border-bottom:1px solid var(--rule)}
+.prep-group label.checkbox{gap:9px;padding:12px 0;flex-wrap:wrap}
+.prep-sheet .ingredient-art{width:36px}
+.prep-group label b{margin-left:auto}
+.prep-group label:has(input:checked) strong{color:var(--soft);text-decoration:line-through}
+.prep-base.cooker-guide{margin-top:0}
+.prep-base strong{font-size:1.2rem}
 .summary{padding:13px 15px;border-radius:13px;background:#ecf1e4}
 .summary strong{color:var(--green)}
 .recipe-steps{display:grid;gap:12px;margin-top:16px}
@@ -169,7 +203,7 @@ input[type=checkbox]{width:21px;height:21px;min-height:0;accent-color:var(--gree
   .sheet-content{padding-block:14px}
 }
 @container (max-width:17rem){
-  .date-fields{grid-template-columns:1fr}
+  .date-fields,.cooker-measure .date-fields{grid-template-columns:1fr}
   .segment{flex-direction:column}
   .amounts,.food-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .amounts button{flex-direction:column}
