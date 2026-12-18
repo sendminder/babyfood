@@ -34,6 +34,7 @@ export type Sheet =
   | { type: 'prep' }
   | ({ type: 'schedule'; recipe: Recipe; day?: string; slot?: number } & Serving)
   | { type: 'addPlan'; day: string; editing?: Plan }
+  | { type: 'sequence'; day: string; slot: number }
   | { type: 'observe'; meal: Meal; observation?: Observation }
   | ({ type: 'profile'; next?: 'plan' | Recipe } & Serving)
   | { type: 'help' | 'settings' | 'backup' | 'source' | 'foods' | 'review' | 'createPlan' }

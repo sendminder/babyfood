@@ -1,26 +1,21 @@
-import { useState } from 'react'
-import { BookOpen, Check, ChevronRight, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Check, ChevronRight, Plus } from 'lucide-react'
 import { useApp } from '../appContext'
 import { validDay } from '../data/dates'
-import { allNames, canonical, conflicts, ingredientNames, recipes } from '../data/food'
+import { ageOn } from '../data/age'
+import { allNames, canonical, ingredientNames, recipes } from '../data/food'
 import { slots, unique, type Plan } from '../data/model'
-import {
-  checkPlan,
-  dishProblem,
-  eligibleNew,
-  eligibility,
-  heldFoods,
-  manualEntry,
-  openSlots,
-} from '../data/planner'
+import { checkPlan, dishProblem, eligibleNew, eligibility, manualEntry, openSlots } from '../data/planner'
 import { errorText, saveManualPlan } from '../data/store'
 import { DishArt, FoodPicker, Problem, SheetFrame } from './Common'
+import { MealDate, QuickMeals } from './QuickMeals'
+import { quickMeals } from '../data/shortcuts'
 
 export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
   const { current, data, profile, open, close, go, setStart, notify } = useApp()
   const [date, setDate] = useState(day)
   const [slot, setSlot] = useState(editing?.slot ?? openSlots(data, day)[0] ?? 0)
-  const [showRecipes, setShowRecipes] = useState(false)
+  const [selected, setSelected] = useState<'repeat' | 'recipes' | 'manual'>()
   const [name, setName] = useState(editing?.name ?? '')
   const [foods, setFoods] = useState<string[]>(editing?.foods ?? [])
   const [custom, setCustom] = useState('')
@@ -37,7 +32,17 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
         : !free.includes(slot)
           ? '빈자리를 골라 주세요.'
           : checkPlan(row, data)
-  const possible = showRecipes ? eligibleNew(data, undefined, current) : []
+  const count = ageOn(profile, date).count
+  const available = !editing && date >= current && validDay(date) && free.includes(slot)
+  const recents = useMemo(
+    () => (available ? quickMeals(data, date, slot) : []),
+    [available, data, date, slot],
+  )
+  const allowRecipes = available && !eligibility(profile, date) && slot < count
+  const showQuick = !!recents.length && (!selected || selected === 'repeat')
+  const showRecipes = allowRecipes && selected === 'recipes'
+  const showManual = !showQuick && !showRecipes
+  const possible = showRecipes ? eligibleNew(data, undefined, current, date) : []
   const choices = showRecipes
     ? recipes.filter(
         (r) =>
@@ -45,14 +50,10 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
             r,
             profile,
             r.foods.find((f) => possible.includes(f)),
+            date,
           ),
       )
     : []
-  const allowRecipes = !editing && !eligibility(profile) && slot < profile.count
-  const recent = unique(data.meals.map((m) => m.name))
-    .slice(0, 4)
-    .map((x) => data.meals.find((m) => m.name === x)!)
-    .filter((m) => !conflicts(m.foods, heldFoods(profile)).length)
   function addFood() {
     const food = canonical(custom)
     if (!food || ['__proto__', 'constructor', 'prototype'].includes(food)) return
@@ -67,7 +68,7 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
     }
     try {
       setBusy(true)
-      await saveManualPlan(row, editing)
+      await saveManualPlan({ ...row, selectedAt: Date.now() }, editing)
       setStart(date)
       go('planner')
       close(true)
@@ -82,7 +83,7 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
     <SheetFrame
       title={editing ? '메뉴 수정' : '한 끼 추가'}
       footer={
-        !showRecipes && (
+        showManual && (
           <>
             <Problem text={issue || problem} />
             <button
@@ -92,28 +93,22 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
               onClick={save}
             >
               <Check size={19} />
-              {editing ? '수정 완료' : '직접 정한 메뉴 담기'}
+              {busy ? '저장 중…' : editing ? '수정 완료' : '직접 정한 메뉴 담기'}
             </button>
           </>
         )
       }
     >
       <div className="stack" onChange={() => setIssue('')}>
-        <label>
-          먹을 날짜
-          <input
-            type="date"
-            min={current}
-            value={date}
-            onChange={(e) => {
-              const next = e.target.value
-              setDate(next)
-              setSlot(openSlots(data, next, editing?.id)[0] ?? 0)
-              setShowRecipes(false)
-            }}
-          />
-        </label>
-        <div className="segment">
+        <MealDate
+          date={date}
+          select={(next) => {
+            setDate(next)
+            setSlot(openSlots(data, next, editing?.id)[0] ?? 0)
+            setIssue('')
+          }}
+        />
+        <div className="segment" role="group" aria-label="끼니">
           {slots.map((text, i) => (
             <button
               key={text}
@@ -121,25 +116,35 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
               aria-pressed={slot === i}
               onClick={() => {
                 setSlot(i)
-                if (i >= profile.count) setShowRecipes(false)
+                setIssue('')
               }}
             >
               {text}
             </button>
           ))}
         </div>
-        {allowRecipes && (
-          <button
-            className="secondary"
-            disabled={!validDay(date) || date < current || !free.includes(slot)}
-            aria-expanded={showRecipes}
-            onClick={() => setShowRecipes(!showRecipes)}
-          >
-            <BookOpen size={18} />
-            {showRecipes ? '직접 입력하기' : '레시피에서 고르기'}
-          </button>
+        {available && slot >= count && !eligibility(profile, date) && (
+          <small>하루 {count}끼로 설정했어요. 추가 끼니는 직접 입력할 수 있어요.</small>
         )}
-        {showRecipes ? (
+        {(allowRecipes || !!recents.length) && (
+          <div className="menu-methods" role="group" aria-label="메뉴 선택 방법">
+            {!!recents.length && (
+              <button aria-pressed={showQuick} onClick={() => setSelected('repeat')}>
+                다시 담기
+              </button>
+            )}
+            {allowRecipes && (
+              <button aria-pressed={showRecipes} onClick={() => setSelected('recipes')}>
+                레시피
+              </button>
+            )}
+            <button aria-pressed={showManual} onClick={() => setSelected('manual')}>
+              직접 입력
+            </button>
+          </div>
+        )}
+        {showQuick ? <QuickMeals key={date + slot} choices={recents} day={date} slot={slot} /> : null}
+        {showQuick ? null : showRecipes ? (
           <div>
             {choices.length === 0 && (
               <p>지금 고를 수 있는 레시피가 없어요. 재료 수첩과 설정을 확인해 주세요.</p>
@@ -171,21 +176,6 @@ export function MenuEditor({ day, editing }: { day: string; editing?: Plan }) {
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
-            {!name && recent.length > 0 && (
-              <div className="quick-picks">
-                {recent.map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => {
-                      setName(m.name)
-                      setFoods(m.foods)
-                    }}
-                  >
-                    {m.name}
-                  </button>
-                ))}
-              </div>
-            )}
             <div>
               <h3>
                 준비할 재료 <small>선택</small>

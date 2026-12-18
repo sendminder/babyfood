@@ -19,9 +19,12 @@ import {
   eligibility,
   entry,
   heldFoods,
+  openSlots,
   recipePause,
 } from '../data/planner'
 import { planKey, slots, type Plan, type Serving } from '../data/model'
+import { ageOn } from '../data/age'
+import { MealDate } from '../components/QuickMeals'
 import { applyPlans, changeProfile, errorText, savePlanServing } from '../data/store'
 import { bowlWeight, cookerSteps, kitchenValue, matchesRecipe, supportsCooker } from '../data/kitchen'
 import { BaseGuide, CookerBanner, CubeCalculator } from '../components/Cooker'
@@ -484,24 +487,28 @@ export function Schedule({
 } & Serving) {
   const { current, data, profile, close, open, notify, setStart, go } = useApp()
   const [day, setLocalDay] = useState(given ?? current)
-  const [slot, setSlot] = useState(slotGiven ?? 0)
+  const firstFree = (date: string) => openSlots(data, date).find((i) => i < ageOn(profile, date).count) ?? 0
+  const [slot, setSlot] = useState(slotGiven ?? firstFree(given ?? current))
   const [confirm, setConfirm] = useState(false)
   const [issue, setIssue] = useState('')
   const [busy, setBusy] = useState(false)
   const existing = data.plans.find((p) => p.id === planKey(day, slot))
-  const candidates = eligibleNew(data, existing?.id, current)
+  const info = ageOn(profile, day)
+  const candidates = eligibleNew(data, existing?.id, current, day)
   const fresh = r.foods.find((f) => !profile.known.includes(f) && candidates.includes(f))
   const row = { ...entry(day, slot, r, fresh), unitGrams, partGrams }
   const reason =
     existing && (completed(existing, data.meals) || existing.locked)
       ? '기록했거나 고정한 끼니예요. 다른 자리를 골라 주세요.'
-      : dishProblem(r, profile, fresh) || checkPlan(row, data)
+      : slot >= info.count || (!existing && !openSlots(data, day).includes(slot))
+        ? '빈 끼니를 골라 주세요.'
+        : dishProblem(r, profile, fresh, day) || checkPlan(row, data)
   const canSave = day >= current && !reason && (!fresh || confirm)
   async function save() {
     if (!canSave || busy) return
     try {
       setBusy(true)
-      await applyPlans([row])
+      await applyPlans([row], false, undefined, existing ? [existing] : [])
       setStart(day)
       go('planner')
       close(true)
@@ -533,20 +540,17 @@ export function Schedule({
             <small>{r.foods.map((f, i) => (i ? f : '쌀죽') + ' ' + partGrams[i] + ' g').join(' · ')}</small>
           )}
         </div>
-        <label>
-          먹을 날짜
-          <input
-            type="date"
-            min={current}
-            value={day}
-            onChange={(e) => {
-              setLocalDay(e.target.value)
-              setConfirm(false)
-            }}
-          />
-        </label>
+        <MealDate
+          date={day}
+          select={(next) => {
+            setLocalDay(next)
+            setSlot(firstFree(next))
+            setConfirm(false)
+            setIssue('')
+          }}
+        />
         <div className="segment">
-          {slots.slice(0, profile.count).map((text, i) => (
+          {slots.slice(0, info.count).map((text, i) => (
             <button
               key={text}
               aria-pressed={i === slot}
@@ -559,13 +563,19 @@ export function Schedule({
             </button>
           ))}
         </div>
+        {profile.birthDate && (
+          <p className="hint">
+            {info.label} · {info.stage}
+            {info.supported ? ' · 하루 ' + info.count + '끼' : ''}
+          </p>
+        )}
         {existing && <p>기존 메뉴 · {existing.name}</p>}
         {reason ? (
           <>
             <Problem text={reason} />
             <button
               className="secondary"
-              onClick={() => open(eligibility(profile) ? { type: 'profile' } : { type: 'foods' })}
+              onClick={() => open(eligibility(profile, day) ? { type: 'profile' } : { type: 'foods' })}
             >
               추천 조건 확인하기
             </button>

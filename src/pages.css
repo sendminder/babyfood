@@ -1185,3 +1185,158 @@ input[type='search']::-webkit-search-cancel-button {
     flex-wrap: wrap;
   }
 }
+
+/* Saved settings stay in the background. Suggestions are explicitly marked until accepted. */
+.plan-overview {
+  display: grid;
+  gap: 10px;
+  background: linear-gradient(116deg, #ecf4e5, #f6f5df);
+  padding: 18px;
+  border-radius: 22px;
+  color: #425d47;
+  font-size: 0.93rem;
+}
+.overview-heading,
+.plan-tools,
+.proposed-meal,
+.add-offer {
+  display: flex;
+  align-items: center;
+}
+.overview-heading {
+  gap: 8px;
+}
+.overview-heading .inline {
+  gap: 6px;
+}
+.overview-heading h2 {
+  font-size: 1.19rem;
+  color: #214835;
+}
+.overview-heading .tiny-tag {
+  background: #fffdf8;
+  color: var(--green);
+}
+.overview-heading .ingredient-art {
+  width: 53px;
+  transform: rotate(-9deg);
+}
+.plan-offer {
+  display: grid;
+  gap: 12px;
+}
+.plan-offer .inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 9px;
+}
+.plan-offer button {
+  min-width: 0;
+  padding: 10px 6px;
+}
+.plan-offer .secondary {
+  border-color: transparent;
+  background: #ffffffdc;
+}
+.plan-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-top: 4px;
+}
+.plan-tools + .plan-days {
+  margin-top: 6px;
+}
+.day-heading {
+  margin-top: -6px;
+  gap: 0 4px;
+}
+.plan-day .day-heading h3 {
+  margin-bottom: 0;
+  font-size: 1rem;
+  min-height: 40px;
+  flex-wrap: wrap;
+}
+.stage-change {
+  font-size: 0.88rem;
+  color: var(--green);
+  font-weight: 660;
+  margin-bottom: 6px;
+}
+.proposed-meal {
+  display: flex;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.proposed-meal .dish-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  flex: none;
+}
+.proposed-meal .caption {
+  color: var(--green);
+}
+.add-offer {
+  border-radius: 18px;
+  background: #eef5e8;
+  color: #245b3c;
+  padding: 7px 10px;
+  gap: 3px;
+  font-size: 0.86rem;
+  font-weight: 720;
+}
+.proposed-meal:last-child {
+  padding-bottom: 1px;
+}
+@media (min-width: 840px) {
+  .plan-overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+    padding: 21px 24px;
+  }
+  .plan-overview .ingredient-art {
+    order: -1;
+    margin-right: 8px;
+    width: 62px;
+  }
+  .plan-offer {
+    max-width: 400px;
+    width: 100%;
+    justify-self: end;
+  }
+}
+@media (max-width: 370px) {
+  .plan-overview {
+    padding: 15px;
+  }
+  .overview-heading .ingredient-art {
+    width: 43px;
+  }
+  .plan-offer button {
+    font-size: 0.92rem;
+    gap: 4px;
+  }
+  .add-offer {
+    padding: 6px 8px;
+  }
+  .proposed-meal {
+    gap: 9px;
+  }
+  .proposed-meal .dish-art {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 25rem) {
+  .plan-offer .inline {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+.plan-offer button:only-child {
+  grid-column: 1 / -1;
+}

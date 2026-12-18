@@ -10,3 +10,5 @@ coverage/
 *.tsbuildinfo
 *.hanip
 *.backup.json
+dexie-cloud.key
+dexie-cloud.json

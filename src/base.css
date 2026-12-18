@@ -96,12 +96,14 @@ select {
 }
 button,
 a,
+summary,
 input,
 textarea,
 select {
   -webkit-tap-highlight-color: transparent;
 }
 button,
+summary,
 a {
   touch-action: manipulation;
 }

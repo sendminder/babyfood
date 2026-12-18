@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { validDay } from './dates'
+import { today, validDay } from './dates'
 import { ingredientNames } from './food'
 
 export const amounts = ['안 먹음', '조금', '반쯤', '다 먹음', '양 모름'] as const
@@ -60,9 +60,21 @@ const cookingSchema = z.object({
   index: z.number().int().min(0).max(20),
 })
 export type Cooking = z.infer<typeof cookingSchema>
+export const presetSchema = z
+  .object({
+    name: title,
+    foods,
+    recipeId: id.optional(),
+    unitGrams: kitchenNumber.optional(),
+    partGrams: z.array(kitchenNumber).min(2).max(4).optional(),
+  })
+  .refine((p) => p.recipeId || (!p.unitGrams && !p.partGrams))
+export type MealPreset = z.infer<typeof presetSchema>
 export const profileSchema = z.object({
   id: z.literal('home'),
   nickname: z.string().max(18),
+  birthDate: date.refine((value) => value <= today()).optional(),
+  autoCount: z.boolean().optional(),
   age: z.enum(ages),
   ready: z.enum(['yes', 'no', 'unsure']),
   texture: z.enum(textures),
@@ -76,6 +88,7 @@ export const profileSchema = z.object({
   holdRevision: id.optional(),
   uncertainReaction: z.boolean(),
   favorites: z.array(id).max(200),
+  pinnedMeals: z.array(presetSchema).optional(),
   kitchen: kitchenSchema.optional(),
   cooking: cookingSchema.optional(),
   preferToppings: z.boolean().optional(),
@@ -144,6 +157,8 @@ export const planSchema = z
     first: food.optional(),
     locked: z.boolean(),
     reason: z.string().max(240),
+    selectedAt: z.number().int().nonnegative().optional(),
+    insertId: id.optional(),
     manual: z.literal(true).optional(),
     unitGrams: kitchenNumber.optional(),
     // In recipe order, always a full serving. The ingredient list cannot be edited this way.

@@ -16,6 +16,7 @@ import { Today } from './pages/Today'
 import { Calendar } from './pages/Calendar'
 import { Planner, PlanDetail, PlanMaker } from './pages/Planner'
 import { MenuEditor } from './components/MenuEditor'
+import { MealSequence } from './components/QuickMeals'
 import { Cooker } from './components/Cooker'
 import { GuidedRecipe } from './components/GuidedRecipe'
 import { Preparation } from './components/Preparation'
@@ -81,6 +82,8 @@ function Panel({ sheet: s }: { sheet: Sheet }) {
       return <PlanMaker />
     case 'addPlan':
       return <MenuEditor day={s.day} editing={s.editing} />
+    case 'sequence':
+      return <MealSequence day={s.day} slot={s.slot} />
     case 'plan':
       return <PlanDetail plan={s.plan} />
   }

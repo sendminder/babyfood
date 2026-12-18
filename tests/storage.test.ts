@@ -11,6 +11,9 @@ import {
   confirmReview,
   deleteMeal,
   applyPlans,
+  addOpenPlans,
+  undoOpenPlans,
+  togglePinnedMeal,
   observe,
   deleteObservation,
   saveManualPlan,
@@ -19,7 +22,8 @@ import {
   pendingReader,
   pictureBytes,
 } from '../src/data/store'
-import { today } from '../src/data/dates'
+import { addDays, shiftMonth, today } from '../src/data/dates'
+import { presetFrom, quickMeals, upcomingSlots } from '../src/data/shortcuts'
 import { savePlanServing } from '../src/data/store'
 import { curator, recipes } from '../src/data/food'
 import {
@@ -409,4 +413,153 @@ test('unknown cause review leaves other food observations open and never fabrica
   assert.deepEqual(pendingFoods(after), ['당근'])
   await saveMeal({ ...row, foods: ['쌀', '단호박'], eaten: ['쌀', '단호박'] }, undefined, true)
   assert.equal(pendingMeals(await readDiary()).get('단호박')?.id, row.id)
+})
+
+test('consecutive planning skips diary entries and occupied slots, saves once and undoes only that group', async () => {
+  await setup()
+  await saveMeal(row)
+  const tomorrow = addDays(date, 1)
+  const fixed = manualEntry(tomorrow, 0, '남겨 놓을 메뉴', ['애호박'])
+  await saveManualPlan(fixed)
+  const diary = await readDiary()
+  assert.deepEqual(upcomingSlots(diary, date, 0), [])
+  const positions = upcomingSlots(diary, date, 1)
+  assert.deepEqual(
+    positions.map((p) => p.slot),
+    [1, 1, 0, 1],
+  )
+  const saved = await addOpenPlans(positions.map((p) => entry(p.day, p.slot, recipes[0])))
+  assert.equal(saved.length, 4)
+  assert.ok(saved[0].insertId && saved.every((r) => r.insertId === saved[0].insertId))
+  assert.equal(await db.plans.count(), 5)
+  assert.equal(await db.meals.count(), 1)
+  await undoOpenPlans(saved)
+  assert.deepEqual((await readDiary()).plans, [fixed])
+  assert.equal(await db.meals.count(), 1)
+  const same = await addOpenPlans(saved)
+  await assert.rejects(undoOpenPlans(saved), /유지/)
+  assert.equal(await db.plans.count(), 5)
+  await undoOpenPlans(same)
+})
+test('double taps, edited portions, locking and completed meals cannot destroy a saved group', async () => {
+  await setup()
+  const group = [entry(date, 0, recipes[0]), entry(date, 1, recipes[0])]
+  const results = await Promise.allSettled([addOpenPlans(group), addOpenPlans(group)])
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1)
+  const saved = (await readDiary()).plans
+  assert.equal(saved.length, 2)
+  await db.plans.update(saved[1].id, { locked: true })
+  await assert.rejects(undoOpenPlans(saved))
+  await db.plans.update(saved[1].id, { locked: false })
+  await saveMeal({ ...row, planId: saved[1].id })
+  await assert.rejects(undoOpenPlans(saved))
+  await deleteMeal(row.id)
+  await savePlanServing(saved[0], 85)
+  await assert.rejects(undoOpenPlans(saved))
+  const after = (await readDiary()).plans
+  assert.equal(after.length, 2)
+  assert.equal(after[0].unitGrams, 85)
+})
+test('stale empty and replacement previews cannot overwrite an addition or change from another tab', async () => {
+  await setup()
+  const rows = [entry(date, 0, recipes[0]), entry(date, 1, recipes[0])]
+  const saved = await addOpenPlans([rows[1]])
+  await assert.rejects(applyPlans(rows, false, true, []), /변경/)
+  assert.deepEqual((await readDiary()).plans, saved)
+  await savePlanServing(saved[0], 79)
+  await assert.rejects(applyPlans(rows, false, true, saved), /변경/)
+  const d = await readDiary()
+  assert.equal(d.plans.length, 1)
+  assert.equal(d.plans[0].unitGrams, 79)
+  assert.equal(d.profile.preferToppings, undefined)
+  await applyPlans(rows, false, true, d.plans)
+  assert.equal(await db.plans.count(), 2)
+})
+test('a single blocked or first food cancels the entire quick action, including bookmarked and pending menus', async () => {
+  await setup()
+  const safe = manualEntry(date, 0, '애호박죽', ['애호박'])
+  const beef = entry(date, 1, recipes[0])
+  await togglePinnedMeal(presetFrom(beef))
+  assert.equal(quickMeals(await readDiary(), date, 0).length, 1)
+  await assert.rejects(addOpenPlans([safe, { ...beef, first: '소고기' }]))
+  await changeProfile((p) => ({ ...p, held: ['소고기'] }))
+  assert.equal(quickMeals(await readDiary(), date, 0).length, 0)
+  await assert.rejects(addOpenPlans([safe, beef]))
+  await assert.rejects(addOpenPlans([safe, manualEntry(date, 1, '재료 미상', [])]))
+  await changeProfile((p) => ({ ...p, held: [], blocked: ['대두'] }))
+  await assert.rejects(addOpenPlans([safe, manualEntry(date, 1, '두부죽', ['두부'])]))
+  await saveMeal({ ...row, foods: ['감자'], eaten: ['감자'] })
+  const potato = manualEntry(date, 1, '감자죽', ['감자'])
+  await togglePinnedMeal(presetFrom(potato))
+  assert.ok(quickMeals(await readDiary(), date, 1).every((choice) => choice.menu.name !== potato.name))
+  await assert.rejects(addOpenPlans([potato]))
+  assert.equal(await db.plans.count(), 0)
+})
+test('birth date and distinct pinned portions survive the encrypted archive without reusing eaten grams or locks', async () => {
+  await setup()
+  const birthDate = shiftMonth(date, -8)
+  await changeProfile((p) => ({ ...p, birthDate, autoCount: true, age: '모름' }))
+  const recipe = recipes.find((r) => r.id === 'top-beef-zucchini')!
+  const portion = { ...entry(date, 0, recipe), unitGrams: 80, partGrams: [55, 10, 15] }
+  const second = { ...portion, partGrams: [50, 15, 15] }
+  await applyPlans([portion])
+  await db.plans.update(portion.id, { locked: true })
+  await togglePinnedMeal(presetFrom(second))
+  await togglePinnedMeal(presetFrom(portion))
+  const saved = await readDiary()
+  const archive = await exportArchive(password)
+  await clearData()
+  await restoreArchive(await openArchive(archive, password))
+  const restored = await readDiary()
+  assert.deepEqual(restored, saved)
+  const quick = quickMeals(restored, date, 1)
+  assert.equal(quick.length, 2)
+  assert.ok(quick.every((c) => c.pinned && !c.row.locked && c.row.slot === 1 && !c.row.first))
+  assert.deepEqual(
+    quick.map((c) => c.row.partGrams),
+    [
+      [55, 10, 15],
+      [50, 15, 15],
+    ],
+  )
+  await togglePinnedMeal(presetFrom(portion))
+  const after = quickMeals(await readDiary(), date, 1)
+  assert.equal(after[0].pinned, true)
+  assert.equal(after[1].pinned, false)
+  await addOpenPlans([after[0].row])
+  assert.equal((await readDiary()).meals.length, 0)
+})
+
+test('pinned menus lead recent choices, then confirmed meals and new plans, even with far-future legacy rows', async () => {
+  await setup()
+  const d = await readDiary()
+  const older = manualEntry(addDays(date, 90), 0, '예전 계획', ['쌀'])
+  const recent = { ...manualEntry(addDays(date, 2), 0, '방금 고른 메뉴', ['애호박']), selectedAt: 40 }
+  const skipped = { ...manualEntry(date, 0, '거부한 메뉴', ['쌀']), selectedAt: 100 }
+  const part = { ...entry(date, 1, recipes[0]), unitGrams: 70, selectedAt: 101 }
+  d.plans = [older, recent, skipped, part]
+  d.meals = [
+    { ...row, id: 'skipped', name: skipped.name, planId: skipped.id, amount: '안 먹음', eaten: [] },
+    { ...row, id: 'partial', planId: part.id, eaten: ['쌀'], unsure: ['소고기'] },
+    { ...row, name: '방금 먹은 메뉴', createdAt: 55, amount: '직접 입력', grams: 3, offered: 60, left: 57 },
+  ]
+  d.profile.pinnedMeals = [{ name: '늘 쓰는 메뉴', foods: ['쌀'] }]
+  const choices = quickMeals(d, addDays(date, 1), 0)
+  assert.deepEqual(
+    choices.map((c) => c.menu.name),
+    ['늘 쓰는 메뉴', '방금 먹은 메뉴', '방금 고른 메뉴', '예전 계획'],
+  )
+  assert.ok(choices.every((c) => c.row.unitGrams === undefined && c.row.manual))
+  d.meals[1] = {
+    ...row,
+    id: 'full',
+    recipeId: part.recipeId,
+    name: part.name,
+    planId: part.id,
+    amount: '직접 입력',
+    grams: 3,
+  }
+  const confirmed = quickMeals(d, addDays(date, 1), 0)[1]
+  assert.equal(confirmed.row.unitGrams, 70)
+  assert.ok(!('grams' in confirmed.row))
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import {
   ArrowRight,
   CalendarDays,
@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  History,
   Lock,
   LockOpen,
   Plus,
@@ -14,7 +15,10 @@ import {
   Sprout,
 } from 'lucide-react'
 import { useApp } from '../appContext'
-import { addDays, dateText } from '../data/dates'
+import { addDays, dateText, shiftMonth, validDay } from '../data/dates'
+import { ageOn } from '../data/age'
+import { presetFrom, presetKey, quickMeals } from '../data/shortcuts'
+import { MealDate, PinMeal, useAddMeals } from '../components/QuickMeals'
 import { slots, type Plan } from '../data/model'
 import { conflicts, ingredientNames, recipeById, recipes } from '../data/food'
 import {
@@ -24,6 +28,7 @@ import {
   dayPlans,
   eligibleNew,
   eligibility,
+  firstSupportedDay,
   heldFoods,
   openSlots,
   otherChoices,
@@ -34,16 +39,41 @@ import { DishArt, FoodArt, FoodPicker, MealCard, PlanLine, Problem, SheetFrame }
 
 export function Planner() {
   const { current, data, profile, open, start, setStart } = useApp()
-  const ages = eligibility(profile)
+  const [round, setRound] = useState(0)
+  const { add, busy, error, clear } = useAddMeals()
+  const isSetup = !!profile.checked
   const days = Array.from({ length: 3 }, (_, i) => addDays(start, i))
-  const hasPlans = days.some((d) => data.plans.some((p) => p.date === d))
+  const firstDay = firstSupportedDay(profile, start)
+  const age = ageOn(profile, start)
+  const pending = pendingFoods(data)
+  const hasEntries =
+    data.plans.some((p) => days.includes(p.date)) || data.meals.some((m) => days.includes(m.date))
   const canPrepare = data.plans.some(
     (p) => !p.manual && days.includes(p.date) && !completed(p, data.meals) && !checkPlan(p, data),
   )
-  const hasMeals = days.some((d) => data.meals.some((m) => m.date === d))
-  const pending = pendingFoods(data)
-  const isSetup = !!profile.checked
-  const begin = () => open(ages ? { type: 'profile', next: 'plan' } : { type: 'createPlan' })
+  const draft = useMemo(
+    () => buildDraft(data, start, undefined, round, [], !!profile.preferToppings, 'empty'),
+    [data, start, round, profile.preferToppings],
+  )
+  const suggestions = draft.plans
+  const setupIssue = eligibility(profile, start)
+  const firstEmpty = days.find(
+    (d) =>
+      (!firstDay || !eligibility(profile, d)) &&
+      openSlots(data, d).some((slot) => slot < ageOn(profile, d).count),
+  )
+  const repeatDay = firstEmpty ?? addDays(start, 3)
+  const previous = useMemo(() => {
+    const slot = openSlots(data, repeatDay)[0]
+    return slot !== undefined && quickMeals(data, repeatDay, slot).length > 0
+  }, [data, repeatDay])
+  const goTo = (next: string) => {
+    setStart(next)
+    clear()
+    setRound(0)
+  }
+  const begin = () => open(!isSetup ? { type: 'profile', next: 'plan' } : { type: 'createPlan' })
+  const showIntro = !isSetup && !hasEntries && !previous
   return (
     <div className="planner-page">
       <div className="between page-head">
@@ -53,7 +83,7 @@ export function Planner() {
           식단 설정
         </button>
       </div>
-      {!hasPlans && !hasMeals ? (
+      {showIntro ? (
         <section className="plan-intro">
           <div className="intro-art">
             <FoodArt food="단호박" />
@@ -62,9 +92,9 @@ export function Planner() {
           </div>
           <h2>앞으로 3일, 뭘 먹일까요?</h2>
           <p>
-            먹어본 재료와 하루 끼니 수를 고르면
+            생년월일과 먹어본 재료를 한 번만 알려 주세요.
             <br />
-            3일치 메뉴를 미리 살펴볼 수 있어요.
+            월령에 맞춰 매번 식단을 추천해요.
           </p>
           <button className="primary" onClick={begin}>
             <CalendarDays size={20} />
@@ -72,28 +102,98 @@ export function Planner() {
           </button>
         </section>
       ) : (
-        <div className="between wrap">
-          <button className="text-link" onClick={() => open({ type: 'foods' })}>
-            <Sprout size={18} />
-            재료 수첩
-          </button>
-          <button className="primary" onClick={begin}>
-            <Plus size={18} />
-            3일 식단 짜기
-          </button>
-        </div>
+        <>
+          {isSetup && (
+            <section className="plan-overview" aria-label="월령별 식단 추천">
+              <div className="overview-heading">
+                <div className="flex-text">
+                  <div className="inline wrap">
+                    <h2>
+                      {profile.nickname || '우리 아기'} · {age.label}
+                    </h2>
+                    {age.stage && <span className="tiny-tag">{age.stage}</span>}
+                  </div>
+                  {age.supported && (
+                    <p>
+                      {age.automatic ? '자동 ' : ''}하루 {age.count}끼 · {profile.texture}
+                    </p>
+                  )}
+                </div>
+                <FoodArt
+                  food={age.age === '6개월' ? '단호박' : age.age === '9~11개월' ? '브로콜리' : '당근'}
+                />
+              </div>
+              {!firstDay ? (
+                <div className="plan-paused">
+                  <p>{setupIssue}</p>
+                  {profile.birthDate && age.age === '6개월 미만' && (
+                    <button className="text-link" onClick={() => goTo(shiftMonth(profile.birthDate!, 6))}>
+                      {dateText(shiftMonth(profile.birthDate, 6), false)} · 생후 6개월로 이동
+                      <ChevronRight size={16} />
+                    </button>
+                  )}
+                </div>
+              ) : suggestions.length > 0 ? (
+                <div className="plan-offer">
+                  <p>
+                    {firstDay !== start ? '생후 6개월이 되는 ' : ''}
+                    {dateText(firstDay, false)}부터 먹어본 재료로 빈 끼니만 채워요.
+                  </p>
+                  <div className="inline">
+                    <button className="primary" disabled={busy} onClick={() => add(suggestions)}>
+                      <Check size={18} />
+                      추천 {suggestions.length}끼 담기
+                    </button>
+                    {draft.canShuffle && (
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          clear()
+                          setRound((n) => n + 1)
+                        }}
+                      >
+                        <RefreshCw size={17} />
+                        다시 추천
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p>
+                  {firstEmpty
+                    ? pending.length
+                      ? '관찰 중인 재료를 확인해 주세요.'
+                      : profile.held.length
+                        ? '사용할 수 있는 익숙한 재료를 확인해 주세요.'
+                        : '3일 식단 짜기에서 처음 먹을 재료를 직접 골라 주세요.'
+                    : '정해둔 식단을 확인하고 필요한 재료를 모아 보세요.'}
+                </p>
+              )}
+            </section>
+          )}
+          <div className="plan-tools">
+            {previous ? (
+              <button className="text-link" onClick={() => open({ type: 'addPlan', day: repeatDay })}>
+                <History size={17} />
+                이전 끼니 다시 담기
+              </button>
+            ) : (
+              <button className="text-link" onClick={() => open({ type: 'foods' })}>
+                <Sprout size={18} />
+                재료 수첩
+              </button>
+            )}
+            {(!isSetup || firstDay) && (
+              <button className="text-link" onClick={begin}>
+                <CalendarDays size={17} />
+                3일 식단 짜기
+              </button>
+            )}
+          </div>
+        </>
       )}
-      {isSetup && (
-        <div className="plan-settings">
-          <span>
-            {profile.age} · {profile.texture} · 하루 {profile.count}끼
-          </span>
-          <button className="text-link" onClick={() => open({ type: 'profile' })}>
-            변경
-          </button>
-        </div>
-      )}
-      {isSetup && ages && <Problem text={ages} />}
+      <Problem text={error} />
       {pending.length > 0 && (
         <button className="resume" onClick={() => open({ type: 'foods' })}>
           <Sprout size={20} />
@@ -105,19 +205,19 @@ export function Planner() {
         <h2>{dateText(start, false)}부터</h2>
         <div className="inline">
           {start !== current && (
-            <button className="jump" onClick={() => setStart(current)}>
+            <button className="jump" onClick={() => goTo(current)}>
               오늘
             </button>
           )}
           <button
             className="icon-button"
             aria-label="이전 3일"
-            onClick={() => setStart(addDays(start, -3) < current ? current : addDays(start, -3))}
+            onClick={() => goTo(addDays(start, -3) < current ? current : addDays(start, -3))}
             disabled={start <= current}
           >
             <ChevronLeft />
           </button>
-          <button className="icon-button" aria-label="다음 3일" onClick={() => setStart(addDays(start, 3))}>
+          <button className="icon-button" aria-label="다음 3일" onClick={() => goTo(addDays(start, 3))}>
             <ChevronRight />
           </button>
         </div>
@@ -138,30 +238,75 @@ export function Planner() {
         {days.map((d) => {
           const plans = dayPlans(data.plans, d).filter((p) => !completed(p, data.meals))
           const meals = data.meals.filter((m) => m.date === d)
+          const proposed = suggestions.filter((p) => p.date === d)
+          const status = ageOn(profile, d)
+          const different =
+            profile.birthDate && d !== start && status.label !== ageOn(profile, addDays(d, -1)).label
           return (
             <section className="plan-day panel" key={d}>
-              <h3>
-                {dateText(d)}
-                {d === current && <span className="tiny-tag">오늘</span>}
-              </h3>
+              <div className="between wrap day-heading">
+                <h3>
+                  {dateText(d)}
+                  {d === current && <span className="tiny-tag">오늘</span>}
+                </h3>
+                {openSlots(data, d).length > 0 && (
+                  <button className="text-link green" onClick={() => open({ type: 'addPlan', day: d })}>
+                    <Plus size={16} />한 끼 추가
+                  </button>
+                )}
+              </div>
+              {different && (
+                <p className="stage-change">
+                  {status.label} · {status.stage}
+                  {status.supported ? ' · 하루 ' + status.count + '끼' : ''}
+                </p>
+              )}
               {meals.map((m) => (
                 <MealCard key={m.id} meal={m} />
               ))}
-              {plans.map((p) => (
-                <PlanLine key={p.id} plan={p} />
-              ))}
-              {plans.length + meals.length === 0 && <p className="empty-line">아직 정한 메뉴가 없어요.</p>}
-              {openSlots(data, d).length > 0 && (
-                <button className="text-link green" onClick={() => open({ type: 'addPlan', day: d })}>
-                  <Plus size={16} />한 끼 추가
-                </button>
+              {[...plans, ...proposed]
+                .sort((a, b) => a.slot - b.slot)
+                .map((p) =>
+                  proposed.includes(p) ? (
+                    <button
+                      className="proposed-meal"
+                      disabled={busy}
+                      key={'offer-' + p.id}
+                      onClick={() => add([p])}
+                    >
+                      <DishArt recipe={recipeById(p.recipeId)} />
+                      <span className="flex-text">
+                        <span className="caption">{slots[p.slot]} · 추천</span>
+                        <strong>{p.name}</strong>
+                      </span>
+                      <span className="add-offer">
+                        <Plus size={15} />
+                        담기
+                      </span>
+                    </button>
+                  ) : (
+                    <PlanLine key={p.id} plan={p} />
+                  ),
+                )}
+              {!plans.length && !meals.length && !proposed.length && (
+                <p className="empty-line">
+                  {firstDay && !status.supported
+                    ? '자동 추천은 생후 6~11개월에 제공해요.'
+                    : '아직 정한 메뉴가 없어요.'}
+                </p>
               )}
             </section>
           )
         })}
       </div>
+      {!!suggestions.length && (
+        <p className="hint">
+          추천은 조리 예시예요. 준비 분량과 질감은 아이의 발달과 식사 신호에 맞춰 주세요.
+        </p>
+      )}
       <button className="simple-link" onClick={() => open({ type: 'source' })}>
-        첫 재료와 식단 구성 기준 <ChevronRight size={18} />
+        첫 재료와 식단 구성 기준
+        <ChevronRight size={18} />
       </button>
     </div>
   )
@@ -179,29 +324,49 @@ export function PlanMaker() {
   const [issue, setIssue] = useState('')
   const [busy, setBusy] = useState(false)
   const [alternatives, setAlternatives] = useState<string>()
-  const possible = eligibleNew(data, undefined, current)
+  const [canShuffle, setCanShuffle] = useState(false)
+  const firstDay = firstSupportedDay(profile, date)
+  const [replace, setReplace] = useState(false)
+  const [before, setBefore] = useState<Plan[]>([])
+  const replaceable =
+    !!firstDay &&
+    data.plans.some(
+      (p) =>
+        p.date >= date &&
+        p.date <= addDays(date, 2) &&
+        !eligibility(profile, p.date) &&
+        p.slot < ageOn(profile, p.date).count &&
+        !p.first &&
+        !p.locked &&
+        !completed(p, data.meals),
+    )
+  const info = ageOn(profile, firstDay ?? date)
+  const possible = firstDay ? eligibleNew(data, undefined, current, firstDay) : []
   const known = profile.known.filter(
     (f) => ingredientNames.some((item) => item === f) && !conflicts([f], heldFoods(profile)).length,
   )
   function generate(next = round) {
     setIssue('')
-    if (date < current) {
+    if (!validDay(date) || date < current) {
       setIssue('시작 날짜를 확인해 주세요.')
       return
     }
-    const result = buildDraft(data, date, first, next, stock, preferToppings)
+    const replacing = replaceable && replace
+    const result = buildDraft(data, date, first, next, stock, preferToppings, replacing ? 'replace' : 'empty')
     if (result.problem) {
       setIssue(result.problem)
       return
     }
     setRows(result.plans)
+    setBefore(replacing ? data.plans.filter((p) => result.plans.some((row) => row.id === p.id)) : [])
+    setCanShuffle(result.canShuffle)
     setMessage(
       [
         preferToppings && result.plans.some((p) => !recipeById(p.recipeId)?.topping)
           ? '조건에 맞는 토핑이 없는 끼니는 죽이나 퓌레로 채웠어요.'
           : '',
         result.missing ? `조건에 맞는 메뉴가 없어 ${result.missing}끼는 비워 두었어요.` : '',
-        result.skipped ? `기록·고정·첫 재료가 있는 ${result.skipped}끼는 유지해요.` : '',
+        result.skipped ? `이미 기록하거나 정해 둔 ${result.skipped}끼는 유지해요.` : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -213,7 +378,7 @@ export function PlanMaker() {
   async function apply() {
     setBusy(true)
     try {
-      await applyPlans(rows, false, preferToppings)
+      await applyPlans(rows, false, preferToppings, before)
       setStart(date)
       go('planner')
       close(true)
@@ -258,16 +423,57 @@ export function PlanMaker() {
         <div className="stack">
           <div className="between">
             <strong>
-              {profile.age} · 하루 {profile.count}끼
+              {info.label} · 하루 {info.count}끼
             </strong>
             <button className="text-link" onClick={() => open({ type: 'profile' })}>
               설정 변경
             </button>
           </div>
-          <label>
-            시작 날짜
-            <input type="date" min={current} value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
+          <MealDate
+            title="시작 날짜"
+            date={date}
+            select={(next) => {
+              setDate(next)
+              setFirst(undefined)
+              setReplace(false)
+              setIssue('')
+            }}
+          />
+          {profile.birthDate && (
+            <p className="hint">
+              {firstDay
+                ? firstDay === date
+                  ? info.tip
+                  : dateText(firstDay, false) + '부터 생후 6개월 식단을 추천해요.'
+                : eligibility(profile, date)}
+            </p>
+          )}
+          {replaceable && (
+            <section>
+              <h3>어디까지 채울까요?</h3>
+              <div className="segment" role="group" aria-label="채울 범위">
+                <button
+                  aria-pressed={!replace}
+                  onClick={() => {
+                    setReplace(false)
+                    setIssue('')
+                  }}
+                >
+                  빈 끼니만
+                </button>
+                <button
+                  aria-pressed={replace}
+                  onClick={() => {
+                    setReplace(true)
+                    setIssue('')
+                  }}
+                >
+                  기존 메뉴도 교체
+                </button>
+              </div>
+              {replace && <p className="hint">기록한 끼니, 고정한 메뉴와 첫 재료는 그대로 둬요.</p>}
+            </section>
+          )}
           <section>
             <h3>어떻게 준비할까요?</h3>
             <div className="segment">
@@ -333,20 +539,25 @@ export function PlanMaker() {
         <div className="stack">
           <div className="between">
             <p>총 {rows.length}끼 · 적용 전</p>
-            <button className="text-link" onClick={() => generate(round + 1)}>
-              <RefreshCw size={16} />
-              다시 짜기
-            </button>
+            {canShuffle && (
+              <button className="text-link" onClick={() => generate(round + 1)}>
+                <RefreshCw size={16} />
+                다시 짜기
+              </button>
+            )}
           </div>
           {message && <p className="info-block">{message}</p>}
           {uniqueDays(rows).map((d) => (
             <section className="draft-day" key={d}>
-              <h3>{dateText(d)}</h3>
+              <h3>
+                {dateText(d)}
+                {profile.birthDate && <small>{ageOn(profile, d).label}</small>}
+              </h3>
               {rows
                 .filter((row) => row.date === d)
                 .map((row) => {
                   const options = otherChoices(row, data).filter((p) => !row.first || p.first === row.first)
-                  const old = data.plans.find((p) => p.id === row.id)
+                  const old = before.find((p) => p.id === row.id)
                   return (
                     <div key={row.id}>
                       <div className="meal-card">
@@ -355,7 +566,11 @@ export function PlanMaker() {
                           <span className="caption">{slots[row.slot]}</span>
                           <strong>{row.name}</strong>
                           <small>{row.reason}</small>
-                          {old && old.recipeId !== row.recipeId && <small>기존 {old.name} 교체</small>}
+                          {old && (
+                            <small>
+                              기존 {old.name} 교체{old.unitGrams ? ' · 준비량 초기화' : ''}
+                            </small>
+                          )}
                         </div>
                         {options.length > 0 && (
                           <button
@@ -417,7 +632,7 @@ export function PlanDetail({ plan }: { plan: Plan }) {
     try {
       if (action === 'remove') await db.plans.delete(p.id)
       if (action === 'lock') await db.plans.update(p.id, { locked: !p.locked })
-      if (action === 'change' && row) await applyPlans([row])
+      if (action === 'change' && row) await applyPlans([row], false, undefined, [p])
       close()
       notify(
         action === 'remove'
@@ -453,6 +668,10 @@ export function PlanDetail({ plan }: { plan: Plan }) {
           <button className="secondary" onClick={() => open({ type: 'recipe', recipe: r, plan: p })}>
             레시피와 분량 보기
           </button>
+        )}
+        {((!problem && (!p.first || data.profile.known.includes(p.first))) ||
+          data.profile.pinnedMeals?.some((item) => presetKey(item) === presetKey(presetFrom(p)))) && (
+          <PinMeal menu={presetFrom(p)} full />
         )}
         {p.manual ? (
           p.date >= current && (

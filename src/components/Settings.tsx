@@ -17,11 +17,13 @@ import { CookerIcon } from './Cooker'
 import { useApp } from '../appContext'
 import { clearData, errorText } from '../data/store'
 import { today } from '../data/dates'
+import { ageOn } from '../data/age'
 import type { OpenArchive } from '../data/backup'
 import { Problem, RowButton, SheetFrame } from './Common'
 
 export function Settings() {
-  const { profile, data, open, close, go, notify, offlineReady } = useApp()
+  const { profile, data, open, close, go, notify, offlineReady, current } = useApp()
+  const info = ageOn(profile, current)
   const [clearing, setClearing] = useState(false)
   const [answer, setAnswer] = useState('')
   const [issue, setIssue] = useState('')
@@ -44,7 +46,15 @@ export function Settings() {
           <div className="flex-text">
             <h2>{profile.nickname || '우리 아기'}</h2>
             <p>
-              {profile.checked ? profile.age + ' · 하루 ' + profile.count + '끼' : '아직 식단 설정이 없어요.'}
+              {profile.checked
+                ? [
+                    info.label,
+                    info.stage,
+                    info.supported ? '하루 ' + info.count + '끼' + (info.automatic ? ' (자동)' : '') : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : '아직 식단 설정이 없어요.'}
             </p>
           </div>
         </div>

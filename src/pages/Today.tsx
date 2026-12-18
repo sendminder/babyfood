@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../appContext'
 import { addDays, dateText, localDay, nowTime, weekNames, weekOf } from '../data/dates'
+import { ageOn } from '../data/age'
 import { type Amount, type Meal, type Plan, type Taste, amounts, newId } from '../data/model'
 import {
   checkPlan,
@@ -351,6 +352,7 @@ export function DayJournal({ calendar = false }: { calendar?: boolean }) {
 
 function Shortcuts() {
   const { go, open, data, setStart, current } = useApp()
+  const age = ageOn(data.profile, current)
   const count = new Set([...data.profile.known, ...firstMeals(data.meals).keys()]).size
   const pending = pendingFoods(data)
   return (
@@ -366,7 +368,11 @@ function Shortcuts() {
         </span>
         <span className="flex-text">
           <strong>식단 짜기</strong>
-          <small>3일치 한 번에</small>
+          <small>
+            {data.profile.birthDate
+              ? age.label + (age.supported ? ' · ' + age.count + '끼' : '')
+              : '3일치 한 번에'}
+          </small>
         </span>
         <ChevronRight size={17} />
       </button>
@@ -390,9 +396,9 @@ function Shortcuts() {
   )
 }
 export function Today() {
-  const { open, go, profile, data } = useApp()
+  const { open, go, profile, data, current } = useApp()
   const visible = recipes.filter((r) =>
-    profile.checked ? !dishProblem(r, profile) : r.tile >= 0 && !recipePause(r, profile),
+    profile.checked ? !dishProblem(r, profile, undefined, current) : r.tile >= 0 && !recipePause(r, profile),
   )
   const tops = visible
     .filter((r) => r.topping)

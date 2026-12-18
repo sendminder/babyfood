@@ -1035,3 +1035,236 @@ input[type='checkbox'] {
     min-height: 44px;
   }
 }
+
+.birthday-control .between {
+  margin: -8px 0 4px;
+}
+.birthday-control .hint {
+  margin: 8px 0 0;
+}
+.age-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  margin-top: 9px;
+  color: var(--green);
+  background: #edf5e9;
+  border-radius: 15px;
+}
+.age-summary strong,
+.age-summary small {
+  color: var(--green);
+}
+.quick-meals {
+  background: #f0f5e9;
+  border-radius: 18px;
+  padding: 12px 14px 9px;
+}
+.sheet-content .quick-meals h3 {
+  margin: 0;
+  color: var(--green);
+}
+.quick-meals > .between:has(button) {
+  margin-top: -7px;
+  margin-bottom: -7px;
+}
+.quick-meals .hint {
+  color: #425e47;
+  margin-bottom: 4px;
+  font-size: 0.86rem;
+}
+.quick-meals .search-box {
+  margin: 10px 0;
+}
+.quick-meal,
+.quick-entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.quick-meal {
+  gap: 4px;
+}
+.quick-meal + .quick-meal {
+  border-top: 1px solid #dce6d7;
+}
+.quick-entry {
+  flex: 1;
+  padding: 11px 0;
+  text-align: left;
+  color: var(--green);
+  min-height: 64px;
+}
+.quick-entry .dish-art {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+}
+.quick-entry strong {
+  font-size: 1rem;
+}
+.quick-entry small {
+  font-size: 0.83rem;
+  line-height: 1.42;
+  color: #4b634f;
+}
+.pin-meal {
+  color: var(--green);
+}
+.pin-meal[aria-pressed='true'] {
+  color: #874412;
+  background: var(--peach);
+}
+@container (width < 300px) {
+  .quick-meals {
+    padding-inline: 11px;
+  }
+  .quick-entry .dish-art {
+    width: 36px;
+    height: 36px;
+  }
+  .quick-entry {
+    gap: 7px;
+  }
+}
+
+.meal-date-select > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+}
+.meal-date-select input {
+  flex: 1 1 9.5rem;
+}
+.meal-date-select .chip-button {
+  flex: 0 1 auto;
+  border-radius: 13px;
+  padding-inline: 11px;
+  min-height: 48px;
+}
+.menu-methods {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  border-bottom: 1px solid var(--rule);
+  margin-top: -7px;
+}
+.menu-methods button {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: #666b60;
+}
+.menu-methods button[aria-pressed='true'] {
+  border-color: var(--green);
+  font-weight: 760;
+  color: var(--green);
+}
+.meal-date-select > div > button {
+  min-width: 44px;
+}
+@container (width < 18rem) {
+  .meal-date-select input {
+    flex-basis: 100%;
+  }
+  .meal-date-select .chip-button {
+    flex: 1;
+  }
+}
+
+.sequence-link {
+  margin: 8px 0 3px;
+  min-height: 46px;
+  padding-inline: 8px;
+}
+.sequence-sheet .sheet-window {
+  height: min(42rem, 100%);
+}
+.sequence-sheet .sheet-content {
+  padding-top: 0;
+}
+.sequence-target {
+  padding: 16px 0 12px;
+  background: var(--paper);
+  color: var(--green);
+}
+.sequence-target span {
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+.sequence-dots {
+  display: flex;
+  gap: 4px;
+  margin-top: 10px;
+}
+.sequence-dots i {
+  background: #e6e7de;
+  border-radius: 5px;
+  height: 6px;
+  flex: 1;
+}
+.sequence-dots .filled {
+  background: var(--green);
+}
+.sequence-dots .active {
+  background: #eb934a;
+}
+.sequence-sheet .hint {
+  margin-bottom: 14px;
+}
+.sequence-sheet .quick-meals {
+  padding-block: 4px;
+}
+.quick-entry .marked {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #824615;
+}
+.sequence-list {
+  list-style: none;
+  padding: 0;
+}
+.sequence-list li {
+  display: grid;
+  gap: 3px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sequence-list span {
+  font-size: 0.85rem;
+  color: var(--soft);
+}
+.sequence-check summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 700;
+  color: var(--green);
+  margin-top: 5px;
+  cursor: pointer;
+}
+.sequence-check summary::-webkit-details-marker {
+  display: none;
+}
+.sequence-check[open] svg {
+  transform: rotate(180deg);
+}
+@media (min-height: 34rem) {
+  .sequence-target {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .sequence-sheet .sheet-content {
+    scroll-padding-top: 6rem;
+  }
+}

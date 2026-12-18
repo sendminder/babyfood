@@ -6,11 +6,13 @@ import {
   observationSchema,
   orderedMeals,
   planSchema,
+  presetSchema,
   profileSchema,
   unique,
   type Diary,
   type LogDraft,
   type Meal,
+  type MealPreset,
   type Observation,
   type Pending,
   type Picture,
@@ -20,7 +22,9 @@ import {
 import { checkPlan, completed, openSlots, pendingMeals, releaseHolds } from './planner'
 import { conflicts, expandedFoods } from './food'
 import { today } from './dates'
+import { ageOn } from './age'
 import { cookingGuide } from './guidance'
+import { presetFrom, presetKey, presetPlanner } from './shortcuts'
 
 class DiaryDB extends Dexie {
   profiles!: Table<Profile, string>
@@ -100,7 +104,7 @@ export async function readDiary(): Promise<Diary> {
 async function writeProfile(value: Profile) {
   const p = profileSchema.parse(value)
   if (p.cooking && !cookingGuide(p.cooking, p, today())) delete p.cooking
-  await db.profiles.put(p)
+  await db.profiles.put(present(p))
 }
 export function changeProfile(update: (profile: Profile) => Profile) {
   return db.transaction('rw', db.profiles, async () => {
@@ -282,17 +286,43 @@ export function saveManualPlan(input: Plan, editing?: Plan) {
     await db.plans.put(plan)
   })
 }
-export function applyPlans(rows: Plan[], replaceLocked = false, preferToppings?: boolean) {
+function sameChoice(a?: Plan, b?: Plan) {
+  if (!a || !b) return a === b
+  return (
+    a.insertId === b.insertId &&
+    a.selectedAt === b.selectedAt &&
+    a.first === b.first &&
+    a.locked === b.locked &&
+    presetKey(presetFrom(a)) === presetKey(presetFrom(b))
+  )
+}
+export function applyPlans(
+  rows: Plan[],
+  replaceLocked = false,
+  preferToppings?: boolean,
+  expected?: readonly Plan[],
+) {
   return db.transaction('rw', db.profiles, db.plans, db.meals, db.observations, async () => {
     const d = await readDiary()
+    const selectedAt = Date.now()
     for (const input of rows) {
-      const plan = planSchema.parse(input)
+      const plan = planSchema.parse({ ...input, selectedAt })
       const old = d.plans.find((p) => p.id === plan.id)
+      if (
+        expected &&
+        !sameChoice(
+          old,
+          expected.find((p) => p.id === plan.id),
+        )
+      )
+        throw new Error('미리 본 뒤 끼니가 변경됐어요. 식단을 다시 확인해 주세요.')
       if (plan.manual || old?.manual) throw new Error('직접 정한 메뉴는 자동으로 교체하지 않아요.')
-      if (plan.date < today() || plan.slot >= d.profile.count)
+      if (plan.date < today() || plan.slot >= ageOn(d.profile, plan.date).count)
         throw new Error('날짜와 끼니 수를 다시 확인해 주세요.')
       if (old && (completed(old, d.meals) || (old.locked && !replaceLocked)))
         throw new Error('기록했거나 고정한 끼니는 바꿀 수 없어요.')
+      if (!old && !openSlots(d, plan.date).includes(plan.slot))
+        throw new Error('이미 기록한 끼니예요. 빈자리를 골라 주세요.')
       const reason = checkPlan(plan, d)
       if (reason) throw new Error(reason)
       if (
@@ -329,10 +359,61 @@ export function savePlanServing(original: Plan, unitGrams: number | undefined, p
     ) {
       throw new Error('끼니가 변경됐어요. 식단을 다시 열어 주세요.')
     }
-    const next = planSchema.parse({ ...plan, unitGrams, partGrams })
+    const next = planSchema.parse({ ...plan, unitGrams, partGrams, selectedAt: Date.now() })
     const reason = checkPlan(next, d)
     if (reason) throw new Error(reason)
     await db.plans.put(present(next))
+  })
+}
+export function togglePinnedMeal(input: MealPreset) {
+  const menu = present(presetSchema.parse(input))
+  const key = presetKey(menu)
+  return changeProfile((p) => {
+    const items = p.pinnedMeals ?? []
+    return {
+      ...p,
+      pinnedMeals: items.some((item) => presetKey(item) === key)
+        ? items.filter((item) => presetKey(item) !== key)
+        : [menu, ...items],
+    }
+  })
+}
+// Re-read both availability and ingredient restrictions under the same write lock.
+// Quick actions never change an occupied slot or approve a new food.
+export function addOpenPlans(rows: Plan[]) {
+  return db.transaction('rw', db.profiles, db.plans, db.meals, db.observations, async () => {
+    const d = await readDiary()
+    const selectedAt = Date.now()
+    const insertId = newId()
+    const saved: Plan[] = []
+    if (!rows.length) throw new Error('담을 끼니를 골라 주세요.')
+    for (const source of rows) {
+      const input = planSchema.parse(source)
+      if (input.first || input.date < today()) throw new Error('첫 재료와 날짜를 다시 확인해 주세요.')
+      const row = presetPlanner(d, input.date, input.slot)(presetFrom(input))
+      if (!row) throw new Error('이미 채운 끼니이거나 추천 조건이 바뀌었어요. 다시 확인해 주세요.')
+      const item = present(
+        planSchema.parse({ ...row, reason: row.manual ? row.reason : input.reason, selectedAt, insertId }),
+      )
+      d.plans.push(item)
+      saved.push(item)
+    }
+    await db.plans.bulkAdd(saved)
+    return saved
+  })
+}
+export function undoOpenPlans(saved: Plan[]) {
+  return db.transaction('rw', db.plans, db.meals, async () => {
+    for (const item of saved) {
+      const row = await db.plans.get(item.id)
+      if (
+        !item.insertId ||
+        !sameChoice(row, item) ||
+        (await db.meals.where('planId').equals(item.id).count())
+      )
+        throw new Error('이미 수정했거나 기록한 끼니가 있어 그대로 유지했어요.')
+    }
+    await db.plans.bulkDelete(saved.map((p) => p.id))
   })
 }
 export function clearData() {

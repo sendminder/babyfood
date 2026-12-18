@@ -20,6 +20,7 @@ async function basePlan(page: Page, alsoKnown: string[] = []) {
   await nav(page, '식단')
   await btn(page, '3일 식단 짜기').click()
   const panel = top(page)
+  await btn(panel, '월령만 선택').click()
   await btn(panel, '7~8개월').click()
   await btn(panel, '네').click()
   await btn(panel, '2끼').click()

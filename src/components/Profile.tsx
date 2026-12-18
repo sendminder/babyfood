@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Check, ChevronDown, ChevronRight, Info, Sprout } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronRight, Info, Sprout } from 'lucide-react'
 import { useApp } from '../appContext'
 import { ages, textures, unique, type Profile, type Serving } from '../data/model'
 import { allNames, conflicts, expandedFoods, ingredientNames, type Recipe } from '../data/food'
-import { dateText, today } from '../data/dates'
+import { dateText, today, validDay } from '../data/dates'
+import { ageOn } from '../data/age'
 import {
   allergenHistory,
   eligibility,
@@ -16,8 +17,19 @@ import { changeProfile, confirmFamiliar, confirmReview, errorText } from '../dat
 import { FoodArt, FoodPicker, HelpButton, Problem, RowButton, SheetFrame } from './Common'
 
 export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | Recipe } & Serving) {
-  const { profile, data, close, replace, notify } = useApp()
+  const { profile, data, close, replace, notify, current, start } = useApp()
   const [p, setP] = useState<Profile>(profile)
+  const [byDate, setByDate] = useState(!!profile.birthDate || profile.age === '모름')
+  const [birth, setBirth] = useState(profile.birthDate ?? '')
+  const invalidBirth = byDate && !!birth && (!validDay(birth) || birth > current)
+  const birthDate = byDate && !invalidBirth && birth ? birth : undefined
+  const savedProfile: Profile = {
+    ...p,
+    birthDate,
+    age: byDate ? '모름' : p.age,
+    autoCount: birthDate ? (p.autoCount ?? (!profile.checked || profile.age === '모름')) : undefined,
+  }
+  const info = ageOn(savedProfile, current)
   const [step, setStep] = useState(0)
   const [issue, setIssue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -25,9 +37,9 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
   const first = firstMeals(data.meals)
   const blocked: string[] = ingredientNames.filter((x) => conflicts([x], heldFoods(p)).length)
   const pending = pendingFoods(data)
-  const problem = eligibility({ ...p, checked: today() })
+  const problem = eligibility({ ...savedProfile, checked: current }, next === 'plan' ? start : current)
   async function save() {
-    if (busy) return
+    if (busy || invalidBirth) return
     setBusy(true)
     try {
       const prior = p.known.filter((f) => profile.prior.includes(f) || !first.has(f))
@@ -35,7 +47,7 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
         if (current.holdRevision !== p.holdRevision)
           throw new Error('반응이나 보류 설정이 바뀌었어요. 설정을 다시 열어 확인해 주세요.')
         return {
-          ...p,
+          ...savedProfile,
           checked: today(),
           prior,
           held: current.held,
@@ -43,13 +55,17 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
           uncertainReaction: current.uncertainReaction,
           known: p.known.filter((f) => !blocked.includes(f)),
           favorites: current.favorites,
+          pinnedMeals: current.pinnedMeals,
           kitchen: current.kitchen,
           cooking: current.cooking,
           preferToppings: current.preferToppings,
           prepChecklist: current.prepChecklist,
         }
       })
-      if (next && !problem)
+      if (next === 'plan' && birthDate && !problem && savedProfile.known.length) {
+        close()
+        notify('월령에 맞춘 추천을 준비했어요')
+      } else if (next && !problem)
         replace(
           next === 'plan' ? { type: 'createPlan' } : { type: 'schedule', recipe: next, unitGrams, partGrams },
         )
@@ -70,9 +86,22 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
         <>
           <Problem text={issue} />
           {step === 0 ? (
-            <button type="button" className="primary full" onClick={() => setStep(1)}>
-              재료 선택하기 <ChevronRight size={19} />
-            </button>
+            <div className={profile.checked ? 'split-buttons' : ''}>
+              <button
+                type="button"
+                disabled={invalidBirth || busy}
+                className={profile.checked ? 'secondary' : 'primary full'}
+                onClick={() => setStep(1)}
+              >
+                재료 선택하기 <ChevronRight size={19} />
+              </button>
+              {profile.checked && (
+                <button className="primary" disabled={invalidBirth || busy} onClick={save}>
+                  <Check size={18} />
+                  저장하기
+                </button>
+              )}
+            </div>
           ) : (
             <div className="split-buttons">
               <button className="secondary" onClick={() => setStep(0)}>
@@ -80,7 +109,11 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
               </button>
               <button className="primary" disabled={busy} onClick={save}>
                 <Check size={18} />
-                {next && !problem ? '저장하고 계속' : '저장하기'}
+                {next === 'plan' && birthDate && !problem && p.known.length
+                  ? '저장하고 추천 보기'
+                  : next && !problem
+                    ? '저장하고 계속'
+                    : '저장하기'}
               </button>
             </div>
           )}
@@ -89,26 +122,60 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
     >
       {step === 0 ? (
         <div className="stack" key="profile">
-          <span className="progress-label">1 / 2 · 식단을 짤 때만 필요해요</span>
-          <label>
-            아이 별명 <small>선택</small>
-            <input
-              placeholder="우리 아기"
-              maxLength={18}
-              value={p.nickname}
-              onChange={(e) => set({ nickname: e.target.value })}
-            />
-          </label>
-          <div>
-            <h3>현재 월령</h3>
-            <div className="chips">
-              {ages.map((age) => (
-                <button key={age} aria-pressed={p.age === age} onClick={() => set({ age })}>
-                  {age}
-                </button>
-              ))}
+          <span className="progress-label">1 / 2 · 한 번 저장하면 다음에도 기억해요</span>
+          <section className="birthday-control">
+            <div className="between wrap">
+              <h3>{byDate ? '아기 생년월일' : '현재 월령'}</h3>
+              <button
+                className="text-link"
+                onClick={() => {
+                  if (byDate && birthDate) set({ age: info.age, count: info.count })
+                  setByDate(!byDate)
+                }}
+              >
+                {byDate ? '월령만 선택' : '생년월일로 자동 계산'}
+              </button>
             </div>
-          </div>
+            {byDate ? (
+              <>
+                <input
+                  aria-label="생년월일"
+                  aria-invalid={invalidBirth}
+                  type="date"
+                  max={current}
+                  value={birth}
+                  onChange={(e) => setBirth(e.target.value)}
+                />
+                {invalidBirth ? (
+                  <Problem text="오늘 또는 이전 날짜를 입력해 주세요." />
+                ) : birthDate ? (
+                  <div className="age-summary" role="status">
+                    <CalendarDays size={20} />
+                    <div className="flex-text">
+                      <strong>
+                        오늘 {info.label} · {info.stage}
+                        {info.supported ? ' · 하루 ' + info.count + '끼' : ''}
+                      </strong>
+                      <small>{info.tip}</small>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="hint">식단 날짜에 맞춰 월령을 자동으로 계산해요. 이 브라우저에만 저장해요.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="chips">
+                  {ages.map((age) => (
+                    <button key={age} aria-pressed={p.age === age} onClick={() => set({ age })}>
+                      {age}
+                    </button>
+                  ))}
+                </div>
+                <p className="hint">선택한 월령은 직접 바꿀 때까지 유지돼요.</p>
+              </>
+            )}
+          </section>
           <div>
             <h3>이유식을 먹을 준비가 됐나요?</h3>
             <p className="hint">
@@ -123,31 +190,9 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
             </div>
           </div>
           <div>
-            <h3>하루 몇 끼 먹나요?</h3>
-            <div className="segment">
-              {[1, 2, 3].map((count) => (
-                <button key={count} aria-pressed={p.count === count} onClick={() => set({ count })}>
-                  {count}끼
-                </button>
-              ))}
-            </div>
-          </div>
-          <label>
-            지금 익숙한 질감
-            <select
-              value={p.texture}
-              onChange={(e) => set({ texture: e.target.value as Profile['texture'] })}
-            >
-              {textures.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <div>
             <h3>상담이 필요한 경우가 있나요?</h3>
             <p className="hint">
-              이전 식품 반응, 심한 아토피 피부염, 달걀 알레르기, 강한 알레르기 가족력이 있다면 새 재료를 먼저
-              의료진과 상의하세요.
+              이전 반응, 심한 아토피, 달걀 알레르기나 강한 가족력이 있으면 새 재료를 먼저 의료진과 상의하세요.
             </p>
             <div className="risk-options">
               {(
@@ -171,6 +216,57 @@ export function ProfileEditor({ next, unitGrams, partGrams }: { next?: 'plan' | 
               관리가 필요하면 담당 의료진과 정한 식사를 기록해 주세요.
             </p>
           )}
+          <div>
+            <h3>하루 몇 끼 먹나요?</h3>
+            <div className="segment">
+              {birthDate && (
+                <button aria-pressed={info.automatic} onClick={() => set({ autoCount: true })}>
+                  자동
+                </button>
+              )}
+              {[1, 2, 3].map((count) => (
+                <button
+                  key={count}
+                  aria-pressed={!info.automatic && p.count === count}
+                  onClick={() => set({ count, autoCount: false })}
+                >
+                  {count}끼
+                </button>
+              ))}
+            </div>
+            {birthDate && (
+              <p className="hint">
+                {info.automatic
+                  ? info.supported
+                    ? '오늘 기준 ' +
+                      info.count +
+                      '끼로 추천해요. 6개월 1끼, 7~8개월 2끼, 9~11개월 3끼로 바뀌어요.'
+                    : '생후 6~11개월에 월령에 맞춰 끼니 수를 제안해요.'
+                  : '직접 고른 하루 ' + p.count + '끼를 유지해요.'}{' '}
+                아이가 먹는 속도에 맞춰 조절하세요.
+              </p>
+            )}
+          </div>
+          <label>
+            지금 익숙한 질감
+            <select
+              value={p.texture}
+              onChange={(e) => set({ texture: e.target.value as Profile['texture'] })}
+            >
+              {textures.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            아이 별명 <small>선택</small>
+            <input
+              placeholder="우리 아기"
+              maxLength={18}
+              value={p.nickname}
+              onChange={(e) => set({ nickname: e.target.value })}
+            />
+          </label>
         </div>
       ) : (
         <div className="stack" key="foods">
